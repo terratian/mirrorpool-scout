@@ -106,6 +106,8 @@
             const parsed = MPLists.parse(text);
             if (!parsed.cards.length) { msg.style.color = "#f59e0b"; msg.textContent = "No cards recognised. Export a CSV from ManaBox, or paste lines like '3 Lightning Bolt'."; return; }
             const mode = (document.querySelector('input[name="mp-col-mode"]:checked') || {}).value;
+            const incoming = parsed.cards.reduce((n, c) => n + c.quantity, 0);
+            if (mode !== "add" && col && !window.confirm(`Replace your ${col.total}-card collection with these ${incoming} card(s)?`)) return;
             const prev = (mode === "add" && col) ? col.cards : {};
             const cards = Object.assign({}, prev);
             parsed.cards.forEach((c) => {
@@ -202,7 +204,7 @@
                     <label>Flat fee per order $<input class="mp-field" id="fl-flat" type="number" step="0.01" value="${f.flat}"></label>
                     <label>Commission cap $ (0 = none)<input class="mp-field" id="fl-cap" type="number" step="1" value="${f.cap}"></label>
                 </div>
-                <div style="font-size:11px;color:#64748b;margin-top:6px">Starting rates as published by each site when this was written. Fees change, so confirm yours (stores, categories and seller levels differ). Editing a rate switches to Custom.</div>
+                <div style="font-size:11px;color:#64748b;margin-top:6px">Starting rates as published by each site when this was written. eBay also takes its percentage on the buyer's sales tax, which is not counted here. Fees change, so confirm yours (stores, categories and seller levels differ). Editing a rate switches to Custom.</div>
             </details>
             <div class="mp-flip-out" id="fl-out"></div>`;
         const ids = { "fl-name": "name", "fl-buy": "buy", "fl-buyship": "buyShip", "fl-sell": "sell", "fl-qty": "qty", "fl-shipc": "shipCharged", "fl-shipcost": "shipCost", "fl-pack": "packaging", "fl-roi": "targetRoi" };

@@ -1,14 +1,14 @@
 // Mirror Pool Scout: flip profit maths (pure functions, no DOM).
 // Fee model: fee = min(itemPct% x sale, cap) + totalPct% x (sale + shipping charged) + flat per order.
-//  - eBay charges its final value fee on item + shipping.
+//  - eBay charges its final value fee on item + shipping + the buyer's sales tax (tax is not in this estimate).
 //  - TCGplayer charges commission on the item subtotal (capped per product) and processing on the order total.
 // Rates change. The presets are starting points the user can edit; the UI links to the official fee pages.
 (function (root) {
     "use strict";
 
     const PRESETS = {
-        ebay:       { label: "eBay (no store)",         itemPct: 0,     totalPct: 13.25, flat: 0.40, cap: 0 },
-        ebay_store: { label: "eBay (Basic+ store)",     itemPct: 0,     totalPct: 12.35, flat: 0.40, cap: 0 },
+        ebay:       { label: "eBay (no store)",         itemPct: 0,     totalPct: 13.25, flat: 0.40, flatLow: 0.30, flatLowUpTo: 10, cap: 0 },
+        ebay_store: { label: "eBay (Basic+ store)",     itemPct: 0,     totalPct: 12.35, flat: 0.40, flatLow: 0.30, flatLowUpTo: 10, cap: 0 },
         tcg:        { label: "TCGplayer (standard)",    itemPct: 10.75, totalPct: 2.5,   flat: 0.30, cap: 75 },
         tcg_pro:    { label: "TCGplayer (Pro)",         itemPct: 11.75, totalPct: 2.5,   flat: 0.30, cap: 75 },
         custom:     { label: "Custom",                  itemPct: 0,     totalPct: 0,     flat: 0,    cap: 0 }
@@ -22,7 +22,11 @@
         const buy = n(i.buy) * qty, buyShip = n(i.buyShip);
         const sale = n(i.sell) * qty, shipCharged = n(i.shipCharged);
         const shipCost = n(i.shipCost), pack = n(i.packaging);
-        const ip = n(fee.itemPct) / 100, tp = n(fee.totalPct) / 100, flat = n(fee.flat), cap = n(fee.cap);
+        const ip = n(fee.itemPct) / 100, tp = n(fee.totalPct) / 100, cap = n(fee.cap);
+
+        // eBay: a smaller flat fee when the whole order is $10 or less.
+        const flatFor = (order) => (n(fee.flatLowUpTo) > 0 && order <= n(fee.flatLowUpTo) ? n(fee.flatLow) : n(fee.flat));
+        const flat = flatFor(sale + shipCharged);
 
         const itemFee = cap > 0 ? Math.min(ip * sale, cap * qty) : ip * sale;
         const totalFee = tp * (sale + shipCharged);
@@ -33,7 +37,9 @@
 
         // Break-even sale price per unit (ignores the cap, which only matters on very expensive cards).
         const denom = (1 - ip - tp) * qty;
-        const breakeven = denom > 0 ? (cost + shipCost + pack + flat - shipCharged * (1 - tp)) / denom : NaN;
+        const evenAt = (fl) => (denom > 0 ? (cost + shipCost + pack + fl - shipCharged * (1 - tp)) / denom : NaN);
+        let breakeven = evenAt(n(fee.flat));
+        if (n(fee.flatLowUpTo) > 0) { const low = evenAt(n(fee.flatLow)); if (low * qty + shipCharged <= n(fee.flatLowUpTo)) breakeven = low; }
 
         // Highest price per unit you can pay and still reach the target ROI at this sale price.
         const r = n(i.targetRoi) / 100;

@@ -1,71 +1,11 @@
 // --- Mirror Pool Scout: Full 5-Tab Controller (Buy List, Saved Lists, Price Sorting & Synergy Trend Radar) ---
 
-const TIX_TO_USD = 0.92;
+const TIX_TO_USD = 1; // face value; the page says "at $1 per TIX"
 let currentSortMode = "price-desc"; // Default sort: Highest price chase targets at the top!
 
 // Curated High-Velocity Metagame & Cross-Archetype Breakout Database (Synced with Live Scryfall Prices)
-const META_TREND_RADAR_DB = [
-    {
-        cardName: "Astral Dragon",
-        trendDir: "up",
-        trendDeltaPct: "+30.0%",
-        baselineUsd: 18.58,
-        synergyTags: ["#NoncreatureCopy", "#TokenMultiplier", "#PlaneswalkerSynergy", "#ETBAbuse"],
-        triggersOn: ["doubling season", "extravagant replication", "oath of teferi", "rhystic study", "mana reflection", "shadow of the second sun", "sphere of safety", "psychic corrosion", "parallel lives", "anointed procession", "cursed mirror", "panharmonicon"],
-        archetypes: ["Commander Superfriends / Mill", "Blue-Based Token Copy", "Duel Commander Control", "Izzet Artifact Combo"],
-        whyTrending: "Project Image creates two 3/3 flying Dragon copies of ANY noncreature permanent (Enchantments, Planeswalkers, Artifacts). Explodes with Doubling Season, Extravagant Replication, Rhystic Study, and Oath of Teferi."
-    },
-    {
-        cardName: "Teferi's Protection",
-        trendDir: "up",
-        trendDeltaPct: "+14.2%",
-        baselineUsd: 32.00,
-        synergyTags: ["#BoardProtection", "#Superfriends", "#ControlLock"],
-        triggersOn: ["oath of teferi", "sphere of safety", "smothering tithe", "rhystic study", "farewell"],
-        archetypes: ["Azorius /Esper Control", "Superfriends Planeswalkers", "High-Power Commander"],
-        whyTrending: "Phases out all your permanents (protecting high-loyalty Planeswalkers and Enchantment engines) while your life total cannot change."
-    },
-    {
-        cardName: "The One Ring",
-        trendDir: "up",
-        trendDeltaPct: "+18.5%",
-        baselineUsd: 58.00,
-        synergyTags: ["#CardDrawEngine", "#Protection", "#UntapAbuse"],
-        triggersOn: ["manifold key", "voltaic key", "sheoldred, the apocalypse", "orcish bowmasters", "teferi, time raveler"],
-        archetypes: ["Modern Ring Control", "Dimir / Esper Midrange", "cEDH / Commander Staples"],
-        whyTrending: "Universal colorless draw engine across Modern and Commander; massive lifegain synergy with Sheoldred, the Apocalypse."
-    },
-    {
-        cardName: "Orcish Bowmasters",
-        trendDir: "down",
-        trendDeltaPct: "-8.4%",
-        baselineUsd: 48.00,
-        synergyTags: ["#DrawPunisher", "#WheelSynergy", "#FlashThreat"],
-        triggersOn: ["thoughtseize", "sheoldred, the apocalypse", "rhystic study", "peer into the abyss", "windfall"],
-        archetypes: ["Dimir Midrange", "Legacy / Timeless Tempo", "Black Control"],
-        whyTrending: "Slight cooldown in paper floor creating an under-market buy window; pairs directly with Thoughtseize and punishes Rhystic Study."
-    },
-    {
-        cardName: "Roaming Throne",
-        trendDir: "up",
-        trendDeltaPct: "+21.6%",
-        baselineUsd: 21.50,
-        synergyTags: ["#TriggeredAbilityDoubler", "#TribalEngine", "#DragonWizardCleric"],
-        triggersOn: ["astral dragon", "starscape cleric", "hinterland sanctifier", "voice of victory", "azusa, lost but seeking"],
-        archetypes: ["Cleric / Lifegain Tribal", "Dragon ETB Combo", "Commander Value Shells"],
-        whyTrending: "Doubles all triggered abilities of your chosen creature type (including Astral Dragon's Project Image ETB or Cleric lifegain triggers)."
-    },
-    {
-        cardName: "Professor Onyx",
-        trendDir: "up",
-        trendDeltaPct: "+16.8%",
-        baselineUsd: 4.80,
-        synergyTags: ["#MagecraftDrain", "#GraveyardTutor", "#LilianaBrawl"],
-        triggersOn: ["thoughtseize", "chain of smog", "liliana", "go for the throat", "dark ritual"],
-        archetypes: ["Liliana Historic Brawl", "Mono-Black Burn / Discard", "Magecraft Storm"],
-        whyTrending: "Rising demand in Brawl and Commander Superfriends; instant-win combo with Chain of Smog and elite top-deck selection."
-    }
-];
+// The old typed-in trend figures were never measured, so they were removed. Only add measured data here.
+const META_TREND_RADAR_DB = [];
 
 function escapeHtml(str) {
     return String(str || "")
@@ -100,14 +40,13 @@ document.addEventListener("DOMContentLoaded", () => {
     initTabNavigation();
     initArmedToggle();
     initChaseHuntControls();
-    initMetaTracker();
     initSettingsPanel();
     syncAllPanels();
 });
 
 // 1. Sidebar Tab Switching
 function initTabNavigation() {
-    const panels = ["tab-watchlist", "tab-procurement", "tab-arbitrage", "tab-meta", "tab-mydecks", "tab-collection", "tab-bookmarks", "tab-settings"];
+    const panels = ["tab-watchlist", "tab-procurement", "tab-arbitrage", "tab-mydecks", "tab-collection", "tab-bookmarks", "tab-settings"];
     const navItems = document.querySelectorAll(".sidebar .nav-item, .nav-item, [data-tab], [data-target]");
 
     navItems.forEach((item) => {
@@ -276,6 +215,7 @@ function renderSavedListsToolbar(savedLists, activeDeckName) {
         delBtn.addEventListener("click", () => {
             const chosen = sel?.value || activeDeckName;
             if (!chosen || !savedLists[chosen]) return;
+            if (!window.confirm(`Delete the list "${chosen}"? This cannot be undone.`)) return;
             delete savedLists[chosen];
             chrome.storage.local.set({ savedChaseLists: savedLists }, syncAllPanels);
         });
@@ -299,7 +239,7 @@ function renderWatchlistPanel(items) {
     if (!grid) return;
 
     if (!items || items.length === 0) {
-        grid.innerHTML = `<div style="color:#94a3b8; font-size:12px; padding:16px; border:1px dashed #1e293b; border-radius:6px;">No active targets in Watchlist yet. Bookmark cards from eBay, MTGGoldfish, or TCGplayer to track live deals and trigger Synergy Radar alerts.</div>`;
+        grid.innerHTML = `<div style="color:#94a3b8; font-size:12px; padding:16px; border:1px dashed #1e293b; border-radius:6px;">No active targets in Watchlist yet. Bookmark cards from eBay, MTGGoldfish, or TCGplayer with the Scout extension to track them here.</div>`;
         if (mktEl) mktEl.innerText = "$0.00";
         if (spentEl) spentEl.innerText = "$0.00";
         if (varEl) varEl.innerText = "$0.00";
@@ -386,20 +326,27 @@ function initChaseHuntControls() {
             }
             if (parsed.deckName && deckNameInput && !deckNameInput.value.trim()) deckNameInput.value = parsed.deckName;
 
-            const deckName = (deckNameInput && deckNameInput.value.trim())
-                ? deckNameInput.value.trim()
-                : `My List (${list.length} cards)`;
-            if (deckNameInput) deckNameInput.value = deckName;
-
-            const deckMeta = {
-                deckName,
-                printingTarget: printingSelect ? printingSelect.value : "normal",
-                conditionFloor: conditionSelect ? conditionSelect.value : "any"
-            };
+            const typedName = deckNameInput ? deckNameInput.value.trim() : "";
 
             saveDeckBtn.innerText = "⏳ Saving & Querying Scryfall...";
             chrome.storage.local.get({ savedChaseLists: {} }, (res) => {
                 const savedLists = res.savedChaseLists || {};
+                const freeName = (n) => { let out = n, i = 2; while (savedLists[out]) out = `${n} (${i++})`; return out; };
+                let deckName = typedName || freeName(`My List (${list.length} cards)`);
+                const old = savedLists[deckName];
+                if (old && old.cards) {
+                    // Same name: an edit of that list keeps what was already bought. A different list must not wipe it.
+                    const was = new Map(old.cards.map((c) => [String(c.cardName).toLowerCase(), c]));
+                    const shared = list.filter((c) => was.has(c.cardName.toLowerCase())).length;
+                    if (shared * 2 < Math.min(list.length, old.cards.length) && !window.confirm(`You already have a different list called "${deckName}". Replace it? Cancel saves this one under a new name.`)) deckName = freeName(deckName);
+                    else list.forEach((c) => { const o = was.get(c.cardName.toLowerCase()); if (o && o.acquired) { c.acquired = Math.min(c.quantity || 1, o.acquired); c.basis = o.basis || 0; c.paid = o.paid; } });
+                }
+                if (deckNameInput) deckNameInput.value = deckName;
+                const deckMeta = {
+                    deckName,
+                    printingTarget: printingSelect ? printingSelect.value : "normal",
+                    conditionFloor: conditionSelect ? conditionSelect.value : "any"
+                };
                 savedLists[deckName] = { cards: list, meta: deckMeta, updatedAt: Date.now() };
                 chrome.storage.local.set({
                     procurementTargets: list,
@@ -695,15 +642,17 @@ function renderChaseHuntAndArbitrage(targets, watchlistItems, deckMeta, baseline
 
                 const minBinFloor = unitPaper >= 8.0 ? Math.min(Math.max(2.50, unitPaper * 0.40), Math.max(0.25, itemCapNum * 0.5)).toFixed(2) : "0.25";
                 const minAucFloor = unitPaper >= 15.0 ? Math.min(Math.max(1.99, unitPaper * 0.18), Math.max(0.25, itemCapNum * 0.5)).toFixed(2) : "0.25";
-                const exactQuery = encodeURIComponent(`MTG "${name}" -proxy -proxies -playtest -fanart -alter -alters -altered -custom -placeholder -token -replica`);
-                const tcgUrl = `https://www.tcgplayer.com/search/magic/product?q=${encodeURIComponent(name)}`;
+                const known = priceMap[name.toLowerCase().trim()];
+                const shopName = (known && known.name) || name; // the corrected spelling, so store searches find it
+                const exactQuery = encodeURIComponent(`MTG "${shopName}" -proxy -proxies -playtest -fanart -alter -alters -altered -custom -placeholder -token -replica`);
+                const tcgUrl = `https://www.tcgplayer.com/search/magic/product?q=${encodeURIComponent(shopName)}`;
                 // mpmax/mpmkt are ignored by eBay; the Scout overlay on the results page reads them to grade each listing delivered.
                 const scoutParams = unitPaper > 0 ? `&mpmax=${dealTxt}&mpmkt=${unitPaper.toFixed(2)}&mpname=${encodeURIComponent(name)}` : "";
                 const priceCap = unitPaper > 0 ? `&_udhi=${bundleOnly ? dealTxt : itemCap}` : "";
                 const ebayBinUrl = `https://www.ebay.com/sch/i.html?_nkw=${exactQuery}&_sacat=19107&LH_BIN=1&_sop=15${bundleOnly ? "&LH_FS=1" : ""}${unitPaper > 0 ? `&_udlo=${minBinFloor}` : ""}${priceCap}${scoutParams}`;
                 const ebayAuctionUrl = `https://www.ebay.com/sch/i.html?_nkw=${exactQuery}&_sacat=19107&LH_Auction=1&_sop=1${unitPaper > 0 ? `&_udlo=${minAucFloor}` : ""}${unitPaper > 0 ? `&_udhi=${bundleOnly ? dealTxt : itemCap}` : ""}${scoutParams}`;
                 const ebaySoldUrl = `https://www.ebay.com/sch/i.html?_nkw=${exactQuery}&_sacat=19107&LH_Sold=1&LH_Complete=1&_sop=13`;
-                const enc = encodeURIComponent(name);
+                const enc = encodeURIComponent(shopName);
                 const moreLinks = [
                     ["📊 eBay sold prices (what it really sells for)", ebaySoldUrl],
                     ["Card Kingdom", `https://www.cardkingdom.com/catalog/search?search=header&filter%5Bname%5D=${enc}`],
@@ -732,7 +681,8 @@ function renderChaseHuntAndArbitrage(targets, watchlistItems, deckMeta, baseline
                         <td style="padding:10px;">
                             <div style="display:flex; gap:4px; align-items:center;">
                                 <input type="number" step="0.01" placeholder="Paid $" class="basis-input" data-idx="${idx}" style="width:65px; background:#070d17; border:1px solid #334155; color:#f8fafc; padding:4px; border-radius:4px; font-size:11px;">
-                                <button class="log-basis-btn" data-idx="${idx}" style="background:#10b981; color:#030712; border:none; padding:4px 8px; border-radius:4px; font-weight:700; font-size:11px; cursor:pointer;">+1</button>
+                                <button class="log-basis-btn" data-idx="${idx}" style="background:#10b981; color:#030712; border:none; padding:4px 8px; border-radius:4px; font-weight:700; font-size:11px; cursor:pointer;" title="I bought one">+1</button>
+                                ${acquired > 0 ? `<button class="undo-basis-btn" data-idx="${idx}" style="background:transparent; color:#cbd5e1; border:1px solid #475569; padding:3px 7px; border-radius:4px; font-size:11px; cursor:pointer;" title="Undo the last +1">−1</button>` : ""}
                             </div>
                         </td>
                         <td style="padding:10px;">
@@ -759,13 +709,34 @@ function renderChaseHuntAndArbitrage(targets, watchlistItems, deckMeta, baseline
                     const idx = parseInt(btn.getAttribute("data-idx"), 10);
                     const input = tbody.querySelector(`.basis-input[data-idx="${idx}"]`);
                     const paid = parsePrice(input ? input.value : 0);
-                    if (targets[idx]) {
-                        targets[idx].acquired = Math.min(targets[idx].quantity, (targets[idx].acquired || 0) + 1);
-                        targets[idx].basis = (targets[idx].basis || 0) + paid;
-                        chrome.storage.local.set({ procurementTargets: targets }, syncAllPanels);
+                    const t = targets[idx];
+                    if (t && (t.acquired || 0) < (t.quantity || 1)) {
+                        t.acquired = (t.acquired || 0) + 1;
+                        t.basis = (t.basis || 0) + paid;
+                        t.paid = [...(t.paid || []), paid];
+                        saveProgress();
                     }
                 });
             });
+            tbody.querySelectorAll(".undo-basis-btn").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    const t = targets[parseInt(btn.getAttribute("data-idx"), 10)];
+                    if (!t || !(t.acquired > 0)) return;
+                    const last = (t.paid || []).slice(-1)[0] || 0;
+                    t.paid = (t.paid || []).slice(0, -1);
+                    t.acquired -= 1;
+                    t.basis = t.acquired ? Math.max(0, (t.basis || 0) - last) : 0;
+                    saveProgress();
+                });
+            });
+            // Keep the saved list in step, or loading another list would lose what was bought.
+            function saveProgress() {
+                chrome.storage.local.get({ savedChaseLists: {} }, (r) => {
+                    const lists = r.savedChaseLists || {}, n = deckMeta && deckMeta.deckName;
+                    if (n && lists[n]) lists[n] = Object.assign({}, lists[n], { cards: targets, updatedAt: Date.now() });
+                    chrome.storage.local.set({ procurementTargets: targets, currentDecklist: targets, savedChaseLists: lists }, syncAllPanels);
+                });
+            }
         }
 
         // Update #tab-arbitrage HUD & Spread Grid
@@ -867,6 +838,7 @@ function renderChaseHuntAndArbitrage(targets, watchlistItems, deckMeta, baseline
 
 // 7. Algorithmic Metagame Trend & Cross-Archetype Synergy Radar (Populates on Buy List & Meta Trends)
 function renderSynergyAndTrendRadar(enrichedTargets, watchlistItems, priceMap) {
+    if (!META_TREND_RADAR_DB.length) return;
     const procTab = document.getElementById("tab-procurement");
     const metaTab = document.getElementById("tab-meta");
 
@@ -975,51 +947,6 @@ function renderSynergyAndTrendRadar(enrichedTargets, watchlistItems, priceMap) {
     });
 }
 
-// 8. Wire #tab-meta Archetype Cards
-function initMetaTracker() {
-    const filterSelect = document.getElementById("meta-format-filter");
-    const metaGrid = document.getElementById("meta-tracker-grid");
-    if (!metaGrid) return;
-
-    const sampleArchetypes = [
-        { format: "commander", name: "Mill & Copy Superfriends (Astral Dragon / Doubling Season)", share: "14.2%", winrate: "56.8%", staples: ["1 Astral Dragon", "1 Doubling Season", "1 Rhystic Study", "1 Oath of Teferi", "1 Extravagant Replication", "1 Psychic Corrosion"] },
-        { format: "standard", name: "Dimir Midrange", share: "18.4%", winrate: "55.2%", staples: ["4 Thoughtseize", "4 Go for the Throat", "2 Sheoldred, the Apocalypse"] },
-        { format: "modern", name: "Dimir Murktide / Ring Control", share: "12.1%", winrate: "53.8%", staples: ["4 Thoughtseize", "4 Counterspell", "4 Orcish Bowmasters", "2 The One Ring"] },
-        { format: "commander", name: "Liliana Graveyard Burn & Discard", share: "9.4%", winrate: "56.0%", staples: ["1 Thoughtseize", "1 Professor Onyx", "1 Inkshield", "1 Roaming Throne"] }
-    ];
-
-    function renderMeta() {
-        const selected = (filterSelect ? filterSelect.value : "all").toLowerCase();
-        const filtered = selected === "all" ? sampleArchetypes : sampleArchetypes.filter(a => a.format === selected);
-        metaGrid.innerHTML = filtered.map((arch, idx) => `
-            <div style="background:#0b1120; border:1px solid #1e293b; border-radius:8px; padding:14px; display:flex; flex-direction:column; gap:8px;">
-                <div style="display:flex; justify-content:space-between; align-items:center;">
-                    <strong style="color:#38bdf8; font-size:14px;">${escapeHtml(arch.name)}</strong>
-                    <span style="font-size:11px; color:#10b981; background:#1e293b; padding:2px 6px; border-radius:4px;">WR: ${arch.winrate}</span>
-                </div>
-                <div style="font-size:11px; color:#94a3b8;">Meta Share: <strong>${arch.share}</strong> | Format: <strong style="text-transform:uppercase;">${arch.format}</strong></div>
-                <div style="font-size:11px; color:#cbd5e1; background:#070d17; padding:8px; border-radius:4px; font-family:monospace;">${arch.staples.join("<br>")}</div>
-                <button class="load-meta-sample-btn" data-idx="${idx}" style="background:#10b981; color:#030712; border:none; padding:7px; border-radius:4px; font-size:11px; font-weight:800; cursor:pointer;">⚡ Load Staples into Buy List</button>
-            </div>
-        `).join("");
-
-        metaGrid.querySelectorAll(".load-meta-sample-btn").forEach(btn => {
-            btn.addEventListener("click", () => {
-                const arch = filtered[parseInt(btn.getAttribute("data-idx"), 10)];
-                const decklistInput = document.getElementById("decklist-input");
-                const deckNameInput = document.getElementById("deck-name-input");
-                const saveBtn = document.getElementById("save-deck-btn");
-                if (deckNameInput) deckNameInput.value = arch.name;
-                if (decklistInput) decklistInput.value = arch.staples.join("\n");
-                if (saveBtn) saveBtn.click();
-            });
-        });
-    }
-
-    if (filterSelect) filterSelect.addEventListener("change", renderMeta);
-    renderMeta();
-}
-
 // 9. Armed / Disarmed Master Toggle
 function initArmedToggle() {
     const sidebar = document.querySelector(".sidebar");
@@ -1064,6 +991,7 @@ function applyWatermarkState(isLicensed) {
         });
     });
 
+    if (isLicensed && !document.getElementById("mp-watermark") && !document.getElementById("mp-support-banner")) return; // nothing to hide, nothing to add
     let wm = document.getElementById("mp-watermark");
     if (!wm && !document.querySelector(".watermark, .watermark-overlay")) {
         wm = document.createElement("div");
@@ -1586,7 +1514,7 @@ chrome.storage.onChanged.addListener((changes, namespace) => {
         const ta = document.querySelector("textarea");
         if (!grid || !ta) return;
 
-        const lines = ta.value.split("\n").map(l => l.trim()).filter(Boolean);
+        const lines = MPLists.parse(ta.value).cards.map(c => `${c.quantity || 1} ${c.cardName}${c.set ? ` (${c.set})` : ""}`);
         if (lines.length === 0) {
             grid.innerHTML = `<div style="grid-column:1/-1; color:#94a3b8; text-align:center; padding:20px; display:flex; flex-direction:column; align-items:center; gap:10px;">
                 <div>Nothing to preview yet. Paste or scrape a decklist, then switch back here to see card art.</div>

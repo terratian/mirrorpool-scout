@@ -129,6 +129,7 @@
         if (hit && Date.now() - hit.t < 12 * 3600 * 1000) return hit;
         const q = encodeURIComponent('!"' + name + '"');
         const res = await fetch("https://api.scryfall.com/cards/search?q=" + q + "&unique=prints&order=released&dir=desc");
+        if (res.status === 404) return (cache[key] = { t: Date.now(), prints: [] }); // unknown name: skip it, keep scanning the rest
         if (!res.ok) throw new Error("scryfall " + res.status);
         const data = await res.json();
         const prints = (data.data || []).filter((c) => (c.games || []).includes("paper") && c.prices && parseFloat(c.prices.usd) > 0)
@@ -164,7 +165,8 @@
                 if (status) status.textContent = `Scanning ${i + 1} / ${batch.length}: ${r.cardName}`;
                 try {
                     const before = cache[r.cardName.toLowerCase()];
-                    const info = await fetchPrintings(r.cardName, cache);
+                    const known = (window.mpPriceMap || {})[r.cardName.toLowerCase().trim()];
+                    const info = await fetchPrintings((known && known.name) || r.cardName, cache);
                     if (!before || before !== info) await sleep(110); // Scryfall asks for ~100ms between requests
                     const ps = info.prints.filter((p) => !p.promo || info.prints.length === 1);
                     if (!ps.length) continue;
@@ -266,7 +268,7 @@
             <select class="mp-field" id="mp-decks-format" title="Format used by Copy list"><option value="plain">Copy as: plain list</option><option value="arena">Copy as: Arena / Moxfield</option><option value="manabox">Copy as: ManaBox CSV</option><option value="csv">Copy as: spreadsheet CSV</option></select>
             <button class="mp-btn" data-goto-backup type="button" title="Download a backup file of your decks and bookmarks">💾 Backup</button><span style="font-size:11px;color:#94a3b8">${names.length} saved. Decks are stored in this browser and survive restarts.</span></div>`;
         if (!names.length) {
-            html += `<div class="mp-empty">No saved decks yet. Paste a list in Buy List and press "Save &amp; Compile". It will appear here.</div>`;
+            html += `<div class="mp-empty">No saved decks yet. Paste a list in Buy List and press "Save List &amp; Get Prices". It will appear here.</div>`;
         } else {
             html += `<div class="mp-deck-grid">` + names.map((n, i) => {
                 const s = deckStats(lists[n], cache);

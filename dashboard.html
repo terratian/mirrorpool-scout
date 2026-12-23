@@ -653,7 +653,6 @@ table tbody td {
         <a class="nav-item active" data-tab="tab-watchlist">Live Watchlist</a>
         <a class="nav-item" data-tab="tab-procurement">Buy List</a>
         <a class="nav-item" data-tab="tab-arbitrage">Arbitrage (Paper vs TIX)</a>
-        <a class="nav-item" data-tab="tab-meta">Meta Trends</a>
         <a class="nav-item" data-tab="tab-mydecks">📂 My Decks</a>
         <a class="nav-item" data-tab="tab-collection">📚 My Collection</a>
         <a class="nav-item" data-tab="tab-bookmarks">★ Bookmarks</a>
@@ -754,8 +753,8 @@ table tbody td {
                                 <th>Paper (Mkt)</th>
                                 <th>MTGO TIX</th>
                                 <th>Paid So Far</th>
+                                <th>Log a Buy</th>
                                 <th>Where to Buy</th>
-                                <th>Actions</th>
                             </tr>
                         </thead>
                         <tbody id="procurement-tbody"></tbody>
@@ -790,20 +789,6 @@ table tbody td {
         </div>
 
         <!-- 4. Meta Trends -->
-        <div id="tab-meta" class="tab-panel">
-            <div class="page-title">Meta Trends</div>
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
-                <div style="font-size:13px; color:var(--text-muted);">Dominant Metagame Archetypes & Rising Card Trends</div>
-                <select id="meta-format-filter" style="width:140px;">
-                    <option value="Standard">Standard</option>
-                    <option value="Modern">Modern</option>
-                    <option value="Commander">Commander</option>
-                    <option value="Pioneer">Pioneer</option>
-                </select>
-            </div>
-            <div id="meta-tracker-grid" class="grid-container"></div>
-        </div>
-
         <!-- 4b. My Decks (persistent saved decks) -->
         <div id="tab-mydecks" class="tab-panel">
             <div class="page-title">My Decks</div>
