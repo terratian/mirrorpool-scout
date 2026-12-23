@@ -125,9 +125,28 @@
         return Array.from(map.values());
     }
 
+    // Text copied straight off a deck page carries prices, totals, headings and split lines. Clean that up first.
+    function tidyCopied(text) {
+        const HEAD = /^(\/\/\s*)?(deck|main\s?(deck|board)?|sideboard|side|commanders?|companions?|creatures?|lands?|instants?|sorcer(y|ies)|artifacts?|enchantments?|planeswalkers?|battles?|spells?|other|maybe\s?board|considering|tokens?)\s*[:]?\s*([(\[]\s*\d+\s*[)\]])?\s*:?$/i;
+        const out = [];
+        let skip = false, waiting = "";
+        text.split(/\r?\n/).forEach((raw) => {
+            let l = raw.replace(/\u00a0/g, " ").trim();
+            if (HEAD.test(l)) { skip = /maybe|considering|tokens?\b/i.test(l); waiting = ""; out.push(skip || !/side/i.test(l) ? "" : "Sideboard"); return; }
+            if (skip || /^\d+\s+cards?(\s+total)?$/i.test(l)) return;
+            if (/^\d{1,3}x?$/i.test(l)) { waiting = parseInt(l, 10); return; }
+            l = l.replace(/\s*[·•]?\s*[$€£]\s?\d[\d,.]*.*$/, "").replace(/\t.*$/, (t) => (/^\t+[^\t]*[A-Za-z]{2}/.test(t) ? t : "")).trim();
+            l = l.replace(/^(SB:\s*)?(\d+)x?\s+\[([A-Za-z0-9]{2,6})(?:#([\w★-]+))?\]\s+(.+)$/i, (m, sb, q, set, cn, n) => `${sb || ""}${q} ${n} (${set.toUpperCase()})${cn ? " " + cn : ""}`);
+            if (waiting && /^[A-Za-z]/.test(l)) { l = `${waiting} ${l}`; }
+            waiting = "";
+            out.push(l);
+        });
+        return out.join("\n");
+    }
+
     function parse(input) {
         const text = String(input || "").replace(/^﻿/, "");
-        const res = parseDek(text) || (/,/.test(text.split("\n")[0] || "") ? parseCsv(text) : null) || parseText(text);
+        const res = parseDek(text) || (/,/.test(text.split("\n")[0] || "") ? parseCsv(text) : null) || parseText(tidyCopied(text));
         const cards = merge(res.cards);
         const total = cards.reduce((n, c) => n + c.quantity, 0);
         return { format: res.format, cards, total, skipped: res.skipped || [], deckName: res.deckName || "" };

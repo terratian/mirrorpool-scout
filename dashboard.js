@@ -253,8 +253,8 @@ function renderWatchlistPanel(items) {
         const title = item.cardName || item.title || "Tracked Listing";
         const marketFloor = parsePrice(item.marketFloor || item.paperPrice || item.usd || item.valueA);
         const currentCost = parsePrice(item.totalCost || item.currentPrice || item.price || item.valueA);
-        const timeText = item.timeLeft || item.metricB || "Active";
-        const activityText = item.activity || (item.valueB ? `${item.metricB || "Info"}: ${item.valueB}` : `${item.bidders || 0} Bidders / ${item.watchers || 0} Watchers`);
+        const timeText = item.addedByHand ? "" : item.timeLeft || item.metricB || "";
+        const activityText = item.activity || (item.valueB ? `${item.metricB || "Info"}: ${item.valueB}` : item.bidders || item.watchers ? `${item.bidders || 0} bidders, ${item.watchers || 0} watching` : ""); // never show counts nobody read
 
         marketTotal += marketFloor;
         spentTotal += currentCost;
@@ -267,12 +267,12 @@ function renderWatchlistPanel(items) {
             <div class="watchlist-card" style="background:#0b1120; border:1px solid #1e293b; border-radius:8px; padding:14px; display:flex; flex-direction:column; gap:8px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
                     <a href="${escapeHtml(safeHttpUrl(item.url) || ebayBinUrl)}" target="_blank" style="color:#10b981; font-weight:700; font-size:14px; text-decoration:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(title)}">${escapeHtml(title)}</a>
-                    <span style="font-size:11px; color:#f59e0b; background:#1e293b; padding:2px 6px; border-radius:4px; white-space:nowrap;">⏱ ${escapeHtml(timeText)}</span>
+                    ${timeText ? `<span style="font-size:11px; color:#f59e0b; background:#1e293b; padding:2px 6px; border-radius:4px; white-space:nowrap;">⏱ ${escapeHtml(timeText)}</span>` : ""}
                 </div>
                 <div style="background:#070d17; border:1px solid #1e293b; border-radius:6px; padding:10px; font-size:12px; display:flex; flex-direction:column; gap:4px;">
                     <div style="display:flex; justify-content:space-between;"><span style="color:#94a3b8;">Market Price:</span><strong style="color:#f59e0b;">${marketFloor > 0 ? "$" + marketFloor.toFixed(2) : "$--"}</strong></div>
                     <div style="display:flex; justify-content:space-between;"><span style="color:#94a3b8;">Listing Price:</span><strong style="color:#00ffcc;">$${currentCost.toFixed(2)}</strong></div>
-                    <div style="display:flex; justify-content:space-between;"><span style="color:#94a3b8;">Activity:</span><span style="color:#10b981;">${escapeHtml(activityText)}</span></div>
+                    ${activityText ? `<div style="display:flex; justify-content:space-between;"><span style="color:#94a3b8;">Activity:</span><span style="color:#10b981;">${escapeHtml(activityText)}</span></div>` : ""}
                 </div>
                 <div style="display:flex; gap:6px;">
                     <a href="${escapeHtml(safeHttpUrl(item.url) || ebayBinUrl)}" target="_blank" style="flex:1; text-align:center; background:#10b981; color:#030712; text-decoration:none; padding:6px; border-radius:4px; font-size:11px; font-weight:800;">🎯 Listing ($${currentCost.toFixed(2)}) ↗</a>
