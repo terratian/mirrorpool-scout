@@ -456,3 +456,27 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
     }
 });
+
+// ---------------- MirrorPool records ----------------
+// Downloads the public list of listings that have a MirrorPool record, then compares here in the browser.
+// The page the buyer is looking at is never sent anywhere.
+const MP_LIST_URL = "https://mirrorpoolalpha.vercel.app/api/scout/listings";
+async function mpRecordFor(item) {
+    const { mpRecordList: kept } = await chrome.storage.local.get({ mpRecordList: null });
+    let list = kept && Array.isArray(kept.listings) ? kept.listings : [];
+    if (!kept || Date.now() - kept.at > 10 * 60 * 1000) {
+        try {
+            const r = await fetch(MP_LIST_URL, { credentials: "omit" });
+            if (!r.ok) throw new Error(String(r.status));
+            const body = await r.json();
+            if (Array.isArray(body.listings)) { list = body.listings; await chrome.storage.local.set({ mpRecordList: { at: Date.now(), listings: list } }); }
+        } catch { if (!kept || Date.now() - kept.at > 60 * 60 * 1000) list = []; } // a sold card must not keep showing as for sale
+    }
+    return list.find((x) => x && x.item === item) || null;
+}
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message && message.action === "mirrorpoolReport" && /^\d{9,15}$/.test(String(message.item))) {
+        mpRecordFor(String(message.item)).then((r) => sendResponse(r ? { found: true, ...r } : { found: false })).catch(() => sendResponse({ found: false }));
+        return true;
+    }
+});

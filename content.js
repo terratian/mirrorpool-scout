@@ -154,6 +154,31 @@ function extractBestEbayCardName(rawTitle) {
         const targetParent = priceContainer.closest(".x-price-section") || priceContainer.parentElement;
         targetParent.parentNode.insertBefore(badge, targetParent.nextSibling);
 
+        // MirrorPool provenance: is there a public report registered to this exact eBay item number?
+        // A copied report number on another listing doesn't match, because the item number is different.
+        const itemNo = /(^|\.)ebay\.com$/.test(location.hostname) ? (location.pathname.match(/\/itm\/(?:[^/]+\/)?(\d{9,15})/) || [])[1] : null;
+        if (itemNo) chrome.runtime.sendMessage({ action: "mirrorpoolReport", item: itemNo }, (r) => {
+            if (chrome.runtime.lastError || !r || !r.found || !/^MP-[2-9A-Z]{4}-[2-9A-Z]{4}$/.test(r.reportNo)) return;
+            const TIER = { NM: "Near Mint", LP: "Lightly Played", MP: "Moderately Played", HP: "Heavily Played" };
+            const day = r.fingerprintAt ? new Date(r.fingerprintAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+            const line = (text, css) => { const d = document.createElement("div"); d.textContent = text; d.style.cssText = css; return d; };
+            const box = document.createElement("div");
+            box.id = "mp-provenance";
+            box.style.cssText = "border:2px solid #00d9ae; border-radius:6px; padding:9px 10px; margin-bottom:8px; background:#06231f;";
+            const link = document.createElement("a");
+            link.href = `https://mirrorpoolalpha.vercel.app/report/${r.reportNo}`;
+            link.target = "_blank"; link.rel = "noopener";
+            link.textContent = `See its record: ${r.reportNo}`;
+            link.style.cssText = "display:inline-block; margin-top:6px; color:#00ffcc; font-size:12px; font-weight:700; text-decoration:underline;";
+            box.append(
+                line("\u2713 This listing has a MirrorPool record", "color:#00ffcc; font-size:13px; font-weight:800;"),
+                line(`${r.name}${r.number ? ` #${r.number}` : ""} \u00b7 ${TIER[r.condition] || r.condition} (seller\u2019s opinion)`, "color:#e2e8f0; font-size:12px; margin-top:3px;"),
+                line(r.fingerprint ? `${r.fingerprint === "front+back" ? "Front and back" : "Back"} fingerprint locked ${day}` : "No fingerprint locked yet", "color:#e2e8f0; font-size:12px; margin-top:2px;"),
+                link
+            );
+            badge.querySelector("#mp-deal-verdict-container").before(box);
+        });
+
         let trueMarketFloor = "";
 
         // 4. Query Background Scryfall Engine
