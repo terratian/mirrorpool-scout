@@ -68,7 +68,7 @@
                 <div style="font-weight:700;font-size:14px;color:var(--accent-teal);margin-bottom:6px">Import your collection</div>
                 <div style="font-size:12px;color:#94a3b8;margin-bottom:10px">In ManaBox open your collection, choose Export, then CSV. Import that file here. Works with ManaBox, TCGplayer, Moxfield and Deckbox CSV files and plain "4 Card Name" lists. Your collection stays in this browser.</div>
                 <div class="mp-tools">
-                    <button class="mp-btn go" id="mp-col-file-btn" type="button">📁 Choose collection file</button>
+                    <button class="mp-btn go" id="mp-col-file-btn" type="button">Choose collection file</button>
                     <input type="file" id="mp-col-file" accept=".csv,.txt,.tsv,text/plain,text/csv" style="display:none">
                     <label style="font-size:12px;color:#cbd5e1;display:flex;gap:6px;align-items:center"><input type="radio" name="mp-col-mode" value="replace" checked> Replace my collection</label>
                     <label style="font-size:12px;color:#cbd5e1;display:flex;gap:6px;align-items:center"><input type="radio" name="mp-col-mode" value="add"> Add to my collection</label>
@@ -82,7 +82,7 @@
             <div class="card-box">
                 <div class="mp-tools">
                     <strong style="font-size:13px">${col ? `${col.total} cards · ${names.length} unique · ${esc(col.source || "imported")} · ${esc(upd)}` : "No collection imported yet."}</strong>
-                    <label style="font-size:12px;color:#cbd5e1;display:flex;gap:6px;align-items:center"><input type="checkbox" id="mp-col-use" ${st.useCollection ? "checked" : ""}> Subtract it on the Buy List</label>
+                    <label style="font-size:12px;color:#cbd5e1;display:flex;gap:6px;align-items:center"><input type="checkbox" id="mp-col-use" ${st.useCollection ? "checked" : ""}> Take these off my Buy List</label>
                     <label style="font-size:12px;color:#cbd5e1;display:flex;gap:6px;align-items:center"><input type="checkbox" id="mp-col-hide" ${st.hideOwned ? "checked" : ""}> Hide cards I already have</label>
                     ${col ? `<input class="mp-field" id="mp-col-filter" placeholder="Search my collection..." style="width:220px"><button class="mp-btn danger" id="mp-col-clear" type="button">Delete collection</button>` : ""}
                 </div>
@@ -183,8 +183,8 @@
         const opts = Object.keys(MPFlip.PRESETS).map((k) => `<option value="${k}" ${k === flipState.platform ? "selected" : ""}>${esc(MPFlip.PRESETS[k].label)}</option>`).join("");
         const v = (k, d) => esc(flipState[k] != null ? flipState[k] : d);
         card.innerHTML = `
-            <div style="font-weight:700;font-size:14px;color:var(--accent-teal);margin-bottom:4px">📈 Flip Calculator: profit after fees and shipping</div>
-            <div style="font-size:12px;color:#94a3b8;margin-bottom:10px">Enter what you pay and what you expect to sell for. Fees come from the platform you sell on. Click 📈 Flip in the Buy List's "More" menu to fill this in for a card.</div>
+            <div style="font-weight:700;font-size:14px;color:var(--accent-teal);margin-bottom:4px">What would I make?</div>
+            <div style="font-size:12px;color:#94a3b8;margin-bottom:10px">Enter what you pay and what you expect to sell for. Fees and shipping are taken out for you.</div>
             <div class="mp-flip-grid">
                 <label>Card<input class="mp-field" id="fl-name" value="${v("name", "")}" placeholder="optional"></label>
                 <label>Buy price (each) $<input class="mp-field" id="fl-buy" type="number" step="0.01" min="0" value="${v("buy", "")}"></label>
@@ -195,9 +195,9 @@
                 <label>Shipping the buyer pays $<input class="mp-field" id="fl-shipc" type="number" step="0.01" min="0" value="${v("shipCharged", 1)}"></label>
                 <label>Your real shipping cost $<input class="mp-field" id="fl-shipcost" type="number" step="0.01" min="0" value="${v("shipCost", 0.78)}"></label>
                 <label>Sleeve, toploader, mailer $<input class="mp-field" id="fl-pack" type="number" step="0.01" min="0" value="${v("packaging", 0.15)}"></label>
-                <label>Profit target (ROI %)<input class="mp-field" id="fl-roi" type="number" step="1" value="${v("targetRoi", 20)}"></label>
+                <label>I want to make (%)<input class="mp-field" id="fl-roi" type="number" step="1" value="${v("targetRoi", 20)}"></label>
             </div>
-            <details style="margin-top:10px"><summary style="cursor:pointer;font-size:12px;color:#38bdf8">Fee rates (editable) · <a href="https://www.ebay.com/sellercenter/resources/seller-updates/2025-january/final-value-fee" target="_blank" rel="noopener" style="color:#38bdf8">eBay fees</a> · <a href="https://help.tcgplayer.com/hc/en-us/articles/201357836-Fees" target="_blank" rel="noopener" style="color:#38bdf8">TCGplayer fees</a></summary>
+            <details style="margin-top:10px"><summary style="cursor:pointer;font-size:12px;color:#38bdf8">Change the fee rates · <a href="https://www.ebay.com/sellercenter/resources/seller-updates/2025-january/final-value-fee" target="_blank" rel="noopener" style="color:#38bdf8">eBay fees</a> · <a href="https://help.tcgplayer.com/hc/en-us/articles/201357836-Fees" target="_blank" rel="noopener" style="color:#38bdf8">TCGplayer fees</a></summary>
                 <div class="mp-flip-grid" style="margin-top:8px">
                     <label title="Charged on the sale price only">Item commission %<input class="mp-field" id="fl-ip" type="number" step="0.01" value="${f.itemPct}"></label>
                     <label title="Charged on sale price + shipping">Order-total fee %<input class="mp-field" id="fl-tp" type="number" step="0.01" value="${f.totalPct}"></label>
@@ -226,10 +226,10 @@
         const tile = (l, vv, color, sub) => `<div class="mp-stat"><div class="l">${l}</div><div class="v" style="color:${color || "#e2e8f0"}">${vv}</div>${sub ? `<div class="s">${sub}</div>` : ""}</div>`;
         out.innerHTML = !haveInputs ? `<div style="color:#94a3b8;font-size:12px;grid-column:1/-1">Enter a buy price and a sell price to see your profit.</div>` : [
             tile("Net profit", (r.profit >= 0 ? "+" : "-") + money(Math.abs(r.profit)), good ? "#10b981" : "#ef4444", good ? "after fees, shipping and packaging" : "you lose money at these prices"),
-            tile("Return on cost (ROI)", r.roi.toFixed(1) + "%", good ? "#10b981" : "#ef4444", "margin " + r.margin.toFixed(1) + "% of sales"),
+            tile("Return on your money", r.roi.toFixed(1) + "%", good ? "#10b981" : "#ef4444", "margin " + r.margin.toFixed(1) + "% of sales"),
             tile("Fees taken", money(r.fees), "#f59e0b", `commission ${money(r.itemFee)} + order fee ${money(r.totalFee)} + flat ${money(r.flat)}`),
-            tile("Break-even sell price", isFinite(r.breakeven) ? money(r.breakeven) : "n/a", "#e2e8f0", "per copy, to make $0"),
-            tile(`Max buy price for ${flipState.targetRoi || 0}% ROI`, isFinite(r.maxBuy) && r.maxBuy > 0 ? money(r.maxBuy) : "none", "#38bdf8", "per copy, at this sell price")
+            tile("Sell for at least", isFinite(r.breakeven) ? money(r.breakeven) : "n/a", "#e2e8f0", "to not lose money"),
+            tile(`Pay no more than`, isFinite(r.maxBuy) && r.maxBuy > 0 ? money(r.maxBuy) : "none", "#38bdf8", `to make ${flipState.targetRoi || 0}%`)
         ].join("");
     }
 
@@ -289,19 +289,19 @@
         const statusTxt = status ? `Last check ${new Date(status.checkedAt).toLocaleString()}: ${status.checked} card(s) watched, ${status.hits.length} at or under target${status.hits.length ? " (" + status.hits.map((h) => h.name).join(", ") + ")" : ""}.` : "Not checked yet.";
         const intervals = [[60, "every hour"], [180, "every 3 hours"], [360, "every 6 hours"], [720, "every 12 hours"], [1440, "once a day"]];
         const html = `
-            <div style="font-weight:700;font-size:14px;color:var(--accent-teal);margin-bottom:4px">🔔 Price alerts</div>
+            <div style="font-weight:700;font-size:14px;color:var(--accent-teal);margin-bottom:4px">Price targets</div>
             <div style="font-size:12px;color:#94a3b8;margin-bottom:10px">Get a desktop notification when a card you still need drops to your target price. It checks Scryfall's TCGplayer market price in the background while Chrome is open. Clicking the notification opens an eBay search for that card.</div>
             <div class="mp-tools">
                 <label style="font-size:12px;color:#cbd5e1;display:flex;gap:6px;align-items:center"><input type="checkbox" id="al-enabled" ${settings.enabled ? "checked" : ""}> Alerts on</label>
                 <select class="mp-field" id="al-interval">${intervals.map(([m, l]) => `<option value="${m}" ${Number(settings.intervalMin) === m ? "selected" : ""}>Check ${l}</option>`).join("")}</select>
                 <button class="mp-btn" id="al-now" type="button">Check now</button>
                 <button class="mp-btn" id="al-test" type="button">Send test notification</button>
-                <button class="mp-btn" id="al-85" type="button" title="Sets every target to 85% of today's market price">Targets: 85% of market</button>
-                <button class="mp-btn" id="al-70" type="button">70% of market</button>
+                <button class="mp-btn" id="al-85" type="button" title="Sets every target to 85% of today's market price">Set all to 15% off</button>
+                <button class="mp-btn" id="al-70" type="button">Set all to 30% off</button>
                 <button class="mp-btn danger" id="al-clear" type="button">Clear targets</button>
             </div>
             <div id="al-status" style="font-size:11px;color:#94a3b8;margin-bottom:8px">${esc(statusTxt)}</div>
-            ${rows.length ? `<table class="mp-uv-table"><thead><tr><th>Card</th><th>Market now</th><th>Alert me at or under</th><th>Status</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td style="color:#10b981;font-weight:700">${esc(r.name)}</td><td>${r.price > 0 ? money(r.price) : "…"}</td><td><input class="mp-field al-target" data-k="${esc(r.k)}" data-name="${esc(r.name)}" type="number" step="0.01" min="0" value="${esc(r.target)}" style="width:90px" placeholder="$"></td><td>${r.target > 0 && r.price > 0 ? (r.price <= r.target ? '<span class="mp-pill g">at or under target</span>' : `<span class="mp-pill b">${money(r.price - r.target)} above target</span>`) : '<span style="color:#64748b">no target</span>'}</td></tr>`).join("")}</tbody></table>` : `<div class="mp-empty">Nothing to watch yet. Add cards to your Buy List first.</div>`}`;
+            ${rows.length ? `<table class="mp-uv-table"><thead><tr><th>Card</th><th>Market now</th><th>My target</th><th>Status</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td style="color:#10b981;font-weight:700">${esc(r.name)}</td><td>${r.price > 0 ? money(r.price) : "…"}</td><td><input class="mp-field al-target" data-k="${esc(r.k)}" data-name="${esc(r.name)}" type="number" step="0.01" min="0" value="${esc(r.target)}" style="width:90px" placeholder="$"></td><td>${r.target > 0 && r.price > 0 ? (r.price <= r.target ? '<span class="mp-pill g">at or under target</span>' : `<span class="mp-pill b">${money(r.price - r.target)} above target</span>`) : '<span style="color:#64748b">no target</span>'}</td></tr>`).join("")}</tbody></table>` : `<div class="mp-empty">Nothing to watch yet. Add cards to your Buy List first.</div>`}`;
         if (card.dataset.sig === html) return;
         card.dataset.sig = html;
         card.innerHTML = html;
@@ -377,17 +377,17 @@
         const stale = (Object.keys(st.savedChaseLists || {}).length + (st.mpBookmarks || []).length > 0) && (!st.mpLastBackup || Date.now() - st.mpLastBackup > 30 * 86400000);
         if (!card.isConnected) tab.appendChild(card); // settings panel may have been rebuilt while we waited
         card.innerHTML = `
-            <div style="font-weight:700;font-size:14px;color:var(--accent-teal);margin-bottom:4px">💾 Backup &amp; restore</div>
+            <div style="font-weight:700;font-size:14px;color:var(--accent-teal);margin-bottom:4px">Backup and restore</div>
             <div style="font-size:12px;color:#94a3b8;margin-bottom:10px">One file holds your decks, bookmarks, collection, alerts and settings. Keep it somewhere safe (Drive, email to yourself). It restores on a new computer, after a reinstall, and later in a phone or web version of Scout. Licence keys are never included.</div>
             <div class="mp-tools">
-                <button class="mp-btn go" id="bk-download" type="button">💾 Download backup</button>
-                <button class="mp-btn" id="bk-restore-btn" type="button">📂 Restore from backup…</button>
+                <button class="mp-btn go" id="bk-download" type="button">Download backup</button>
+                <button class="mp-btn" id="bk-restore-btn" type="button">Restore a backup</button>
                 <input type="file" id="bk-file" accept=".json,application/json" style="display:none">
                 <span style="font-size:11px;color:${stale ? "#f59e0b" : "#94a3b8"}">${st.mpLastBackup ? "Last backup: " + esc(new Date(st.mpLastBackup).toLocaleDateString()) : "No backup yet"}${stale ? ". It has been over a month." : ""}</span>
             </div>
             <div class="mp-tools">
-                <button class="mp-btn" id="bk-bm-html" type="button" title="Import this into Chrome, Firefox, Safari or Edge bookmarks">🔖 Bookmarks → browser bookmarks file (.html)</button>
-                <button class="mp-btn" id="bk-bm-csv" type="button">Bookmarks → spreadsheet (.csv)</button>
+                <button class="mp-btn" id="bk-bm-html" type="button" title="Import this into Chrome, Firefox, Safari or Edge bookmarks">Bookmarks for my browser</button>
+                <button class="mp-btn" id="bk-bm-csv" type="button">Bookmarks as a spreadsheet</button>
             </div>
             ${st.mpPreUpdateSnapshot ? `<div class="mp-tools"><span style="font-size:11px;color:#94a3b8">Automatic copy taken before the last update${st.mpPreUpdateSnapshot.from ? " (from v" + esc(st.mpPreUpdateSnapshot.from) + ")" : ""}, ${esc(new Date(st.mpPreUpdateSnapshot.at).toLocaleString())}.</span> <button class="mp-btn" id="bk-snap-restore" type="button">Restore that copy</button></div>` : ""}
             <div id="bk-restore-panel"></div>`;
@@ -462,7 +462,7 @@
         const h = {};
         Object.keys(st.mpScanFound || {}).forEach((k) => {
             const x = st.mpScanFound[k];
-            if (now - (x.at || 0) < DAY && x.gap >= 0.12) h[k] = { kind: "print", text: `🌈 Cheaper printing: ${x.set} ${money(x.usd)}` };
+            if (now - (x.at || 0) < DAY && x.gap >= 0.12) h[k] = { kind: "print", text: `Cheaper printing: ${x.set} ${money(x.usd)}` };
         });
         Object.keys(st.mpAlerts || {}).forEach((k) => {
             const a = st.mpAlerts[k], p = (st.scryfallPriceCache || {})[k];
@@ -470,7 +470,7 @@
         });
         Object.keys(st.mpDeals || {}).forEach((k) => {
             const d = st.mpDeals[k];
-            if (d && now - (d.at || 0) < 2 * DAY) h[k] = { kind: "deal", text: `🔥 eBay deal: ${money(d.total)} delivered`, url: safeHttpUrl(d.url) || "" };
+            if (d && now - (d.at || 0) < 2 * DAY) h[k] = { kind: "deal", text: `eBay deal: ${money(d.total)} delivered`, url: safeHttpUrl(d.url) || "" };
         });
         hot = h;
         applyHot();

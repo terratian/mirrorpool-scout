@@ -644,40 +644,41 @@ table tbody td {
 /* MP_LAYOUT_V13_END */
 
 </style>
+<style>.main-content:has(#tab-procurement:not(.active)) #mp-ecosystem-ribbon{display:none!important}.sidebar .nav-item{min-height:24px}</style>
 </head>
 <body>
     <div class="sidebar">
 
-        <div class="brand-logo">◈ MIRROR POOL™ SCOUT</div>
-        <div class="nav-section">Workspace</div>
-        <a class="nav-item active" data-tab="tab-watchlist">Live Watchlist</a>
-        <a class="nav-item" data-tab="tab-procurement">Buy List</a>
-        <a class="nav-item" data-tab="tab-arbitrage">Arbitrage (Paper vs TIX)</a>
-        <a class="nav-item" data-tab="tab-mydecks">📂 My Decks</a>
-        <a class="nav-item" data-tab="tab-collection">📚 My Collection</a>
-        <a class="nav-item" data-tab="tab-bookmarks">★ Bookmarks</a>
+        <div class="brand-logo">Scout</div>
+        <a class="nav-item active" data-tab="tab-procurement">Buy List</a>
+        <a class="nav-item" data-tab="tab-arbitrage">Profit calculator</a>
+        <a class="nav-item" data-tab="tab-mydecks">My lists</a>
+        <a class="nav-item" data-tab="tab-collection">Cards I own</a>
+        <a class="nav-item" data-tab="tab-bookmarks">Bookmarks</a>
+        
+        <a class="nav-item" data-tab="tab-watchlist">Watchlist</a>
         <!-- MP_PORTFOLIO_START -->
         <div id="mp-saved-decks-sidebar">
             <div class="mp-sidebar-header">
-                <span>📂 My Lists</span>
+                <span>Totals</span>
             </div>
             <div id="mp-saved-decks-list">
-                <div style="color:#64748b; font-style:italic;">Loading portfolio...</div>
+                <div style="color:#64748b; font-style:italic;">Loading…</div>
             </div>
             <div class="mp-portfolio-totals">
                 <div class="mp-total-row">
-                    <span>Market Total:</span>
+                    <span>Everything:</span>
                     <span id="mp-total-market" class="mp-val-market">$0.00</span>
                 </div>
                 <div class="mp-total-row">
-                    <span>Still to Buy:</span>
+                    <span>Still to buy:</span>
                     <span id="mp-total-chase" class="mp-val-chase">$0.00</span>
                 </div>
             </div>
         </div>
         <!-- MP_PORTFOLIO_END -->
-        <div class="nav-section">Preferences</div>
-        <a class="nav-item" data-tab="tab-settings">Settings & API</a>
+        
+        <a class="nav-item" data-tab="tab-settings">Settings and backup</a>
         <div class="sidebar-footer">
             <div>Suite Connection: <strong>Standalone Mode</strong></div>
             <div style="margin-top:4px; font-size:10px; color:#10b981;">Alpha Build v1.5.1</div>
@@ -688,40 +689,35 @@ table tbody td {
 
     <div class="main-content">
         <!-- 1. Live Watchlist -->
-        <div id="tab-watchlist" class="tab-panel active">
-            <div class="page-title">Live Watchlist</div>
+        <div id="tab-watchlist" class="tab-panel">
+            <div class="page-title">Watchlist</div>
             <div class="top-metrics-bar">
-                <div class="metric-pill">Market Total:<strong id="wl-market-total">$0.00</strong></div>
-                <div class="metric-pill">Total Spent:<strong id="wl-total-spent">$0.00</strong></div>
-                <div class="metric-pill">Net Variance:<strong id="wl-net-variance">$0.00</strong></div>
+                <div class="metric-pill">Worth now:<strong id="wl-market-total">$0.00</strong></div>
+                <div class="metric-pill">Listed for:<strong id="wl-total-spent">$0.00</strong></div>
+                <div class="metric-pill">Difference:<strong id="wl-net-variance">$0.00</strong></div>
             </div>
             <div id="watchlist-grid" class="grid-container"></div>
         </div>
 
         <!-- 2. Buy List (Deck Chase & Card Targets) -->
-        <div id="tab-procurement" class="tab-panel">
+        <div id="tab-procurement" class="tab-panel active">
             <div class="page-title">Buy List</div>
             <div class="card-box" id="mp-import-card" style="margin-bottom: 20px;">
-                <div style="font-weight:700; font-size:14px; color:var(--accent-teal); margin-bottom:8px;">+ Add a Deck or Card List</div>
+                <div style="font-weight:700; font-size:14px; color:var(--accent-teal); margin-bottom:8px;">Paste a list or open a file</div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
-                    <button class="btn btn-secondary" id="scrape-deck-btn" title="Reads the deck from an open MTGGoldfish, MTGDecks or Magic.gg tab">⚡ Import from Open Deck Page</button>
-                    <button class="btn btn-secondary" id="mp-import-file-btn" type="button" title="ManaBox, TCGplayer, Moxfield, Deckbox CSV, MTGO .dek or plain .txt">📁 Import File</button>
+                    <button class="btn btn-secondary" id="scrape-deck-btn" title="Reads the deck from an open MTGGoldfish, MTGDecks or Magic.gg tab">Read the deck page I have open</button>
+                    <button class="btn btn-secondary" id="mp-import-file-btn" type="button" title="ManaBox, TCGplayer, Moxfield, Deckbox CSV, MTGO .dek or plain .txt">Open a file</button>
                     <input type="file" id="mp-import-file" accept=".csv,.txt,.dek,.tsv,text/plain,text/csv" style="display:none">
                 </div>
-                <div style="display:grid; grid-template-columns: 2fr 1fr 1fr; gap:10px; margin-bottom:10px;">
-                    <input type="text" id="deck-name-input" placeholder="Deck Name (e.g. Dimir Rogues, Standard Burn)">
+                <div style="display:grid; grid-template-columns: 2fr 1fr; gap:10px; margin-bottom:10px;">
+                    <input type="text" id="deck-name-input" placeholder="Name this list">
                     <select id="printing-target-select">
-                        <option value="Normal">Normal Only</option>
-                        <option value="Foil">Foil Only</option>
+                        <option value="Normal">Regular cards</option>
+                        <option value="Foil">Foil cards</option>
                         <option value="Any">Any Printing</option>
                     </select>
-                    <select id="condition-floor-select">
-                        <option value="LP">LP or Better</option>
-                        <option value="NM">NM Only</option>
-                        <option value="Any">Any Condition</option>
-                    </select>
                 </div>
-                <textarea id="decklist-input" placeholder="Paste decklist here (e.g. 4 Thoughtseize&#10;2 Land Tax&#10;1 Inkshield)..."></textarea>
+                <textarea id="decklist-input" placeholder="One card per line, like:&#10;4 Thoughtseize&#10;2 Land Tax"></textarea>
                 <div id="mp-import-status-slot"></div>
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:8px;">
                     <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
@@ -731,10 +727,10 @@ table tbody td {
                             <option value="manabox">Copy as: ManaBox CSV</option>
                             <option value="csv">Copy as: spreadsheet CSV</option>
                         </select>
-                        <label style="font-size:11px; color:#94a3b8; display:flex; align-items:center; gap:4px; white-space:nowrap;"><input type="checkbox" id="mp-export-needed" checked> still needed only</label>
-                        <button class="btn btn-secondary" id="export-manifest-btn" title="Plain list also works for TCGplayer Mass Entry, MTGGoldfish and MTGO">📋 Copy Shopping List</button>
+                        <label style="font-size:11px; color:#94a3b8; display:flex; align-items:center; gap:4px; white-space:nowrap;"><input type="checkbox" id="mp-export-needed" checked> only what I still need</label>
+                        <button class="btn btn-secondary" id="export-manifest-btn" title="Plain list also works for TCGplayer Mass Entry, MTGGoldfish and MTGO">Copy shopping list</button>
                     </div>
-                    <button class="btn" id="save-deck-btn">⚡ Save List & Get Prices</button>
+                    <button class="btn" id="save-deck-btn">Save and get prices</button>
                 </div>
             </div>
             <div class="card-box" id="mp-targets-card">
@@ -748,13 +744,13 @@ table tbody td {
                     <table class="procurement-table">
                         <thead>
                             <tr>
-                                <th>Card Target</th>
-                                <th>Have / Need</th>
-                                <th>Paper (Mkt)</th>
-                                <th>MTGO TIX</th>
-                                <th>Paid So Far</th>
-                                <th>Log a Buy</th>
-                                <th>Where to Buy</th>
+                                <th>Card</th>
+                                <th>Have / want</th>
+                                <th>Price</th>
+                                <th>MTGO</th>
+                                <th>Paid so far</th>
+                                <th>I bought one</th>
+                                <th>Where to buy</th>
                             </tr>
                         </thead>
                         <tbody id="procurement-tbody"></tbody>
@@ -765,39 +761,40 @@ table tbody td {
 
         <!-- 3. Arbitrage (Paper vs TIX) -->
         <div id="tab-arbitrage" class="tab-panel">
-            <div class="page-title">Arbitrage (Paper vs TIX)</div>
-            <div class="card-box" style="margin-bottom:20px;">
-                <div style="font-size:13px; color:var(--text-muted); margin-bottom:12px;">
-                    Real-time Cross-Platform Margin Engine. Measures paper marketplace floor costs vs digital MTGO TIX redemption value (~$0.92 cash-out conversion factor).
+            <div class="page-title">Profit calculator</div>
+            <details class="card-box" style="margin-bottom:20px;"><summary style="cursor:pointer;font-weight:700">Compare paper and MTGO prices for my list</summary>
+                <div style="font-size:13px; color:var(--text-muted); margin:12px 0;">
+                    What the cards still on your list cost in paper and on MTGO, counting 1 ticket as $1. For comparing prices only: you can’t swap single MTGO cards for paper ones.
                 </div>
-                <div id="arbitrage-hud" style="display:grid; grid-template-columns: repeat(4, 1fr); gap:12px; background:var(--bg-card); padding:14px; border-radius:6px;">
+                <div id="arbitrage-hud" style="display:grid; grid-template-columns: repeat(auto-fit,minmax(160px,1fr)); gap:12px; background:var(--bg-card); padding:14px; border-radius:6px;">
                     <div>
-                        <div style="font-size:11px; color:#94a3b8; text-transform:uppercase;">Aggregate Paper Floor</div>
+                        <div style="font-size:11px; color:#94a3b8; text-transform:uppercase;">Paper cards</div>
                         <div id="arb-paper-total" style="font-size:18px; font-weight:800; color:var(--accent-green);">$0.00</div>
                     </div>
                     <div>
-                        <div style="font-size:11px; color:#94a3b8; text-transform:uppercase;">MTGO Redemption Cash-Out</div>
+                        <div style="font-size:11px; color:#94a3b8; text-transform:uppercase;">On MTGO</div>
                         <div id="arb-mtgo-total" style="font-size:18px; font-weight:800; color:var(--accent-blue);">0.00 TIX ($0.00)</div>
                     </div>
                     <div>
-                        <div style="font-size:11px; color:#94a3b8; text-transform:uppercase;">Net Arbitrage Spread</div>
+                        <div style="font-size:11px; color:#94a3b8; text-transform:uppercase;">Difference</div>
                         <div id="arb-spread-total" style="font-size:18px; font-weight:800; color:var(--accent-amber);">$0.00 (0.0%)</div>
                     </div>
                 </div>
-            </div>
+            
             <div id="arbitrage-spread-grid" class="grid-container"></div>
+            </details>
         </div>
 
         <!-- 4. Meta Trends -->
         <!-- 4b. My Decks (persistent saved decks) -->
         <div id="tab-mydecks" class="tab-panel">
-            <div class="page-title">My Decks</div>
+            <div class="page-title">My lists</div>
             <div id="mp-mydecks-body"></div>
         </div>
 
         <!-- 4b2. My Collection (imported from ManaBox etc.) -->
         <div id="tab-collection" class="tab-panel">
-            <div class="page-title">My Collection</div>
+            <div class="page-title">Cards I own</div>
             <div id="mp-collection-body"></div>
         </div>
 
@@ -809,12 +806,8 @@ table tbody td {
 
         <!-- 5. Settings -->
         <div id="tab-settings" class="tab-panel">
-            <div class="page-title">Settings & Engine Configuration</div>
-            <div class="card-box">
-                <div style="font-size:13px; margin-bottom:8px;">Scryfall Public Comp Engine: <strong style="color:var(--accent-green);">Active</strong></div>
-                <div style="font-size:13px; margin-bottom:8px;">eBay Structured DOM Parser: <strong style="color:var(--accent-green);">Active (Item Specifics + Sanitizer)</strong></div>
-                <div style="font-size:13px;">Proxmox / Suite Backend Sync: <span style="color:#64748b;">Ready for Phase 3 Migration</span></div>
-            </div>
+            <div class="page-title">Settings and backup</div>
+            
         </div>
     </div>
 
@@ -825,16 +818,13 @@ table tbody td {
     <script src="backup.js"></script>
     <script src="features.js"></script>
     <script src="flipcalc.js"></script>
-    <script src="landed.js"></script>
     <script src="features2.js"></script>
-    <script src="features3.js"></script>
 <!-- MP_OVERLAY_START -->
 <div id="mp-card-hover-overlay">
     <img id="mp-hover-card-img" src="" alt="Card Preview" />
     <div class="mp-hover-title" id="mp-hover-card-title">Card Name</div>
-    <div class="mp-hover-stat"><span>TCG Market:</span> <span id="mp-hover-tcg" class="mp-val-market">$0.00</span></div>
-    <div class="mp-hover-stat"><span>Chase Target (<85%):</span> <span id="mp-hover-snipe" class="mp-val-chase">$0.00</span></div>
-    <div class="mp-hover-stat"><span>Live Auctions:</span> <span id="mp-hover-platforms" style="color:#a78bfa;">eBay • Whatnot</span></div>
+    <div class="mp-hover-stat"><span>Price</span> <span id="mp-hover-tcg" class="mp-val-market">$0.00</span></div>
+    <div class="mp-hover-stat"><span>Good deal</span> <span id="mp-hover-snipe" class="mp-val-chase">$0.00</span></div>
 </div>
 <!-- MP_OVERLAY_END -->
 </body>

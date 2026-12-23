@@ -93,19 +93,18 @@
         const note = unpriced ? `${unpriced} card(s) still without a price` : `${cardsLeft} cards still needed`;
         const html = `
             <div class="mp-stat-bar">
-                <div class="mp-stat" title="What the cards you still need cost at Scryfall's TCGplayer market price"><div class="l">Market price total</div><div class="v" style="color:#f59e0b">${money(paperMkt)}</div><div class="s">${esc(note)}</div></div>
-                <div class="mp-stat" title="85% of market, shipping included. This is the most you should pay per card, delivered."><div class="l">Deal budget, delivered (≤${pct}%)</div><div class="v" style="color:#10b981">${money(dealBudget)}</div><div class="s">≈ ${money(itemsBudget)} items + shipping · saves ${money(paperMkt - dealBudget)}</div></div>
-                <div class="mp-stat" title="Estimated shipping if you buy on eBay, from the shipping settings below"><div class="l">Est. eBay shipping</div><div class="v" style="color:#e2e8f0">${money(shipEst)}</div><div class="s">${orders} order(s) × ${money(ship.ship)}</div></div>
-                <div class="mp-stat" title="Cards where shipping would be more than 30% of the card's price. Buy these in bundles or from TCGplayer."><div class="l">Ship-heavy cards</div><div class="v" style="color:${heavy ? "#f59e0b" : "#10b981"}">${heavy}</div><div class="s">${heavy ? "bundle these or buy on TCGplayer" : "shipping is a small share"}</div></div>
-                <div class="mp-stat"><div class="l">MTGO TIX total</div><div class="v" style="color:#38bdf8">${tixMkt.toFixed(2)} TIX</div><div class="s">remaining cards, market</div></div>
-                <div class="mp-stat" title="85% of the TIX price, a reasonable bot-buy target"><div class="l">MTGO TIX target (≤${pct}%)</div><div class="v" style="color:#38bdf8">${tixBin.toFixed(2)} TIX</div><div class="s">≈ ${money(tixBin)} at $1 per TIX</div></div>
+                <div class="mp-stat" title="What the cards you still need cost at Scryfall's TCGplayer market price"><div class="l">Total to buy</div><div class="v" style="color:#f59e0b">${money(paperMkt)}</div><div class="s">${esc(note)}</div></div>
+                <div class="mp-stat" title="85% of market, shipping included. This is the most you should pay per card, delivered."><div class="l">A good deal would be</div><div class="v" style="color:#10b981">${money(dealBudget)}</div><div class="s">15% under market, shipping included</div></div>
+                <div class="mp-stat" title="Estimated shipping if you buy on eBay, from the shipping settings below"><div class="l">eBay shipping, about</div><div class="v" style="color:#e2e8f0">${money(shipEst)}</div><div class="s">${orders} order(s) × ${money(ship.ship)}</div></div>
+                <div class="mp-stat" title="Cards where shipping would be more than 30% of the card's price. Buy these in bundles or from TCGplayer."><div class="l">Cheap cards</div><div class="v" style="color:${heavy ? "#f59e0b" : "#10b981"}">${heavy}</div><div class="s">${heavy ? "shipping costs too much: buy these together" : "none where shipping costs too much"}</div></div>
+                <div class="mp-stat" title="The same cards on Magic Online, counting 1 ticket as $1"><div class="l">On MTGO</div><div class="v" style="color:#38bdf8">${money(tixMkt)}</div><div class="s">${tixMkt.toFixed(2)} tickets</div></div>
             </div>
             <div class="mp-tools">
-                <label style="font-size:11px;color:#94a3b8;display:flex;align-items:center;gap:6px" title="Typical delivery charge on a cheap eBay single. Used to turn the 85% deal rule into an item-price cap.">📦 Shipping per eBay order $
+                <label style="font-size:11px;color:#94a3b8;display:flex;align-items:center;gap:6px" title="Typical delivery charge on a cheap eBay single. Used to turn the 85% deal rule into an item-price cap.">Shipping per eBay order $
                     <input class="mp-field" id="mp-ship-cost" type="number" step="0.01" min="0" value="${ship.ship}" style="width:72px;padding:4px 6px"></label>
                 <label style="font-size:11px;color:#94a3b8;display:flex;align-items:center;gap:6px" title="How many cards you usually buy from one seller per order. More cards per order means less shipping per card.">cards per order
                     <input class="mp-field" id="mp-ship-per" type="number" step="1" min="1" value="${ship.perOrder}" style="width:60px;padding:4px 6px"></label>
-                <button class="mp-btn go" id="mp-uv-scan" title="Looks at every printing of each card on Scryfall and flags cheaper printings and price dips">🔎 Find cheaper printings &amp; price dips</button>
+                <button class="mp-btn go" id="mp-uv-scan" title="Looks at every printing of each card on Scryfall and flags cheaper printings and price dips">Find cheaper printings</button>
                 <span id="mp-uv-status" style="font-size:11px;color:#94a3b8"></span>
             </div>`;
         if (bar.dataset.sig === html) return;
@@ -211,21 +210,21 @@
             const tcg = `https://www.tcgplayer.com/search/magic/product?q=${encodeURIComponent(f.name + " " + f.cheapest.setName)}`;
             const why = [];
             if (f.gap >= 0.12) why.push(`<span class="mp-pill g">${Math.round(f.gap * 100)}% cheaper printing</span>`);
-            if (f.dip <= -0.05) why.push(`<span class="mp-pill b">📉 ${Math.round(f.dip * 100)}% vs your baseline</span>`);
+            if (f.dip <= -0.05) why.push(`<span class="mp-pill b">${Math.round(f.dip * 100)}% since you first added it</span>`);
             return `<div class="mp-uv-row">
                 <div style="color:#10b981;font-weight:700"><span class="mp-uv-name">${esc(f.name)}</span><div style="margin-top:3px">${why.join(" ")}</div></div>
                 <div style="color:#f59e0b;font-weight:700">${f.ref > 0 ? money(f.ref) : "—"}</div>
                 <div><strong style="color:#f8fafc">${money(f.cheapest.usd)}</strong><div style="font-size:10px;color:#94a3b8">${esc(f.cheapest.set)} #${esc(f.cheapest.cn)} · ${f.count} printings</div></div>
                 <div><div style="display:flex;gap:6px;flex-wrap:wrap">
-                    <a class="mp-btn" style="color:#10b981;border-color:#10b981" href="${esc(ebay)}" target="_blank" rel="noopener">eBay BIN ≤$${ceiling} + ship</a>
+                    <a class="mp-btn" style="color:#10b981;border-color:#10b981" href="${esc(ebay)}" target="_blank" rel="noopener">eBay under $${ceiling}</a>
                     <a class="mp-btn" href="${esc(tcg)}" target="_blank" rel="noopener">TCG</a>
                     <button class="mp-btn" data-uv-bm="${i}">★ Bookmark</button>
                 </div></div></div>`;
         }).join("");
         box.innerHTML = `
             <div class="card-box" style="margin:0 0 14px;border-color:#10b981">
-                <div style="font-weight:700;font-size:13px;margin-bottom:8px;color:#10b981">🎯 Cheaper printings and price dips (${found.length})</div>
-                <div class="mp-uv-grid"><div class="mp-uv-head"><span>Card</span><span>Default price</span><span>Cheapest printing</span><span>Hunt</span></div>${rows}</div>
+                <div style="font-weight:700;font-size:13px;margin-bottom:8px;color:#10b981">Cheaper printings (${found.length})</div>
+                <div class="mp-uv-grid"><div class="mp-uv-head"><span>Card</span><span>Price now</span><span>Cheapest printing</span><span>Find it</span></div>${rows}</div>
                 <div style="font-size:10px;color:#64748b;margin-top:8px">Prices are Scryfall's TCGplayer market data. The eBay link searches Buy It Now listings up to 90% of that printing's price once shipping is added, cheapest first.</div>
             </div>`;
         box.querySelectorAll("[data-uv-bm]").forEach((b) => b.addEventListener("click", async () => {
@@ -263,10 +262,10 @@
         const names = Object.keys(lists).sort((a, b) => ((lists[b] && lists[b].updatedAt) || 0) - ((lists[a] && lists[a].updatedAt) || 0));
         const cache = st.scryfallPriceCache || {};
         let html = `<div class="mp-tools">
-            <button class="mp-btn go" id="mp-deck-new">+ New deck (opens Buy List)</button>
-            <input class="mp-field" id="mp-deck-filter" placeholder="Filter decks..." style="width:200px">
+            <button class="mp-btn go" id="mp-deck-new">+ New list</button>
+            <input class="mp-field" id="mp-deck-filter" placeholder="Find a list" style="width:200px">
             <select class="mp-field" id="mp-decks-format" title="Format used by Copy list"><option value="plain">Copy as: plain list</option><option value="arena">Copy as: Arena / Moxfield</option><option value="manabox">Copy as: ManaBox CSV</option><option value="csv">Copy as: spreadsheet CSV</option></select>
-            <button class="mp-btn" data-goto-backup type="button" title="Download a backup file of your decks and bookmarks">💾 Backup</button><span style="font-size:11px;color:#94a3b8">${names.length} saved. Decks are stored in this browser and survive restarts.</span></div>`;
+            <button class="mp-btn" data-goto-backup type="button" title="Download a backup file of your decks and bookmarks">Backup</button><span style="font-size:11px;color:#94a3b8">${names.length} saved. Decks are stored in this browser and survive restarts.</span></div>`;
         if (!names.length) {
             html += `<div class="mp-empty">No saved decks yet. Paste a list in Buy List and press "Save List &amp; Get Prices". It will appear here.</div>`;
         } else {
@@ -275,13 +274,13 @@
                 const ap = s.unpriced ? "~" : "";
                 const when = lists[n] && lists[n].updatedAt ? new Date(lists[n].updatedAt).toLocaleDateString() : "";
                 return `<div class="mp-deck-card" data-name="${esc(n.toLowerCase())}">
-                    <h3 title="${esc(n)}">📑 ${esc(n)}</h3>
+                    <h3 title="${esc(n)}">${esc(n)}</h3>
                     <div class="mp-row"><span>Cards</span><strong>${s.qty} (${s.unique} unique)</strong></div>
                     <div class="mp-row"><span>Market total</span><strong style="color:#f59e0b">${ap}${money(s.mkt)}</strong></div>
                     <div class="mp-row"><span>Still needed</span><strong style="color:#10b981">${ap}${money(s.need)}</strong></div>
                     <div class="mp-row"><span>Updated</span><strong>${esc(when)}</strong></div>
                     <div class="mp-actions">
-                        <button class="mp-btn go" data-deck-load="${i}">Load in Buy List</button>
+                        <button class="mp-btn go" data-deck-load="${i}">Open</button>
                         <button class="mp-btn" data-deck-copy="${i}">Copy list</button>
                         <button class="mp-btn" data-deck-ren="${i}">Rename</button>
                         <button class="mp-btn danger" data-deck-del="${i}">Delete</button>
@@ -380,7 +379,7 @@
             <div id="mp-bm-msg" style="font-size:11px;color:#ef4444;margin-top:6px"></div>
         </div>
         <div class="mp-tools"><input class="mp-field" id="mp-bm-filter" placeholder="Filter bookmarks..." style="width:240px">
-            <button class="mp-btn" data-goto-backup type="button" title="Back up or export your bookmarks">💾 Backup / export</button><span style="font-size:11px;color:#94a3b8">${list.length} saved. The ★ Bookmark button on eBay listings lands here too.</span></div>`;
+            <button class="mp-btn" data-goto-backup type="button" title="Back up or export your bookmarks">Backup / export</button><span style="font-size:11px;color:#94a3b8">${list.length} saved. The ★ Bookmark button on eBay listings lands here too.</span></div>`;
         if (!list.length) {
             html += `<div class="mp-empty">No bookmarks yet. Use "★ Bookmark" on an eBay listing, from the undervalued scan, or add one above.</div>`;
         } else {

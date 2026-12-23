@@ -309,7 +309,7 @@ function initChaseHuntControls() {
     const printingSelect = document.getElementById("printing-target-select");
     const conditionSelect = document.getElementById("condition-floor-select");
 
-    if (saveDeckBtn) saveDeckBtn.innerText = "⚡ Save List & Get Prices";
+    if (saveDeckBtn) saveDeckBtn.innerText = "Save and get prices";
 
     if (saveDeckBtn && decklistInput) {
         saveDeckBtn.addEventListener("click", () => {
@@ -328,7 +328,7 @@ function initChaseHuntControls() {
 
             const typedName = deckNameInput ? deckNameInput.value.trim() : "";
 
-            saveDeckBtn.innerText = "⏳ Saving & Querying Scryfall...";
+            saveDeckBtn.innerText = "Saving…";
             chrome.storage.local.get({ savedChaseLists: {} }, (res) => {
                 const savedLists = res.savedChaseLists || {};
                 const freeName = (n) => { let out = n, i = 2; while (savedLists[out]) out = `${n} (${i++})`; return out; };
@@ -355,8 +355,8 @@ function initChaseHuntControls() {
                     savedChaseLists: savedLists
                 }, () => {
                     syncAllPanels();
-                    setTimeout(() => { saveDeckBtn.innerText = "✅ Saved to My Decks!"; }, 400);
-                    setTimeout(() => { saveDeckBtn.innerText = "⚡ Save List & Get Prices"; }, 2200);
+                    setTimeout(() => { saveDeckBtn.innerText = "Saved ✓"; }, 400);
+                    setTimeout(() => { saveDeckBtn.innerText = "Save and get prices"; }, 2200);
                 });
             });
         });
@@ -367,7 +367,7 @@ function initChaseHuntControls() {
             "*://*.deckstats.net/*", "*://scryfall.com/*", "*://*.mtgtop8.com/*", "*://*.edhrec.com/*", "*://*.aetherhub.com/*", "*://*.magic.gg/*", "*://*.wizards.com/*"];
         scrapeDeckBtn.addEventListener("click", () => {
             const origText = scrapeDeckBtn.innerText;
-            scrapeDeckBtn.innerText = "⏳ Looking for a deck…";
+            scrapeDeckBtn.innerText = "Looking for a deck…";
             const finish = (msg) => { scrapeDeckBtn.innerText = origText; if (msg) alert(msg); };
             chrome.tabs.query({ url: DECK_URLS }, async (tabs) => {
                 if (chrome.runtime.lastError || !tabs || tabs.length === 0) {
@@ -485,7 +485,7 @@ document.addEventListener("click", (e) => {
     if (e.target && e.target.id === "mp-price-retry") { e.preventDefault(); priceRetryCount = 0; syncAllPanels(); }
 });
 
-async function loadPricesRobust(cardNames, paint) {
+async function loadPricesRobust(cardNames, paint, prints) {
     const names = Array.from(new Set(cardNames.map((n) => String(n).trim()).filter(Boolean)));
     const store = await new Promise((r) => chrome.storage.local.get({ scryfallPriceCache: {} }, r));
     const cache = store.scryfallPriceCache || {};
@@ -507,6 +507,14 @@ async function loadPricesRobust(cardNames, paint) {
         } catch (e) { r = { prices: {}, missing: names, error: String(e) }; }
     }
     const fresh = (r && r.prices) || {};
+    if (prints && prints.length) {
+        const exact = await MPScry.fetchPrints(prints);
+        if (Object.keys(exact).length) {
+            Object.assign(fresh, exact);
+            const now = await new Promise((r2) => chrome.storage.local.get({ scryfallPriceCache: {} }, r2));
+            chrome.storage.local.set({ scryfallPriceCache: Object.assign({}, now.scryfallPriceCache, exact) });
+        }
+    }
     const got = Object.keys(fresh).length > 0;
     paint(Object.assign({}, cache, fresh));
     if (!got) {
@@ -538,8 +546,8 @@ function renderChaseHuntAndArbitrage(targets, watchlistItems, deckMeta, baseline
     ].filter(Boolean);
 
     if (targets.length === 0 && watchlistItems.length === 0) {
-        if (tbody) tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:16px; color:#94a3b8;">Paste a decklist above and click ⚡ Save List & Get Prices.</td></tr>`;
-        if (arbGrid) arbGrid.innerHTML = `<div style="color:#94a3b8; font-size:12px; padding:16px;">Load a decklist in Buy List to compute live Paper vs. MTGO TIX arbitrage spreads.</div>`;
+        if (tbody) tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:16px; color:#94a3b8;">Paste a decklist above and click Save and get prices.</td></tr>`;
+        if (arbGrid) arbGrid.innerHTML = `<div style="color:#94a3b8; font-size:12px; padding:16px;">Save a list in Buy List to compare its prices.</div>`;
         renderSynergyAndTrendRadar([], [], {});
         return;
     }
@@ -568,8 +576,12 @@ function renderChaseHuntAndArbitrage(targets, watchlistItems, deckMeta, baseline
             const name = item.cardName || "Unknown Card";
             const key = name.toLowerCase().trim();
             const scry = priceMap[key] || { usd: 0, usd_foil: 0, tix: 0, oracle_text: "", type_line: "", edhrec_rank: 99999 };
-            const unitPaper = preferFoil && scry.usd_foil > 0 ? scry.usd_foil : (scry.usd || 0);
-            const unitTix = scry.tix || 0;
+            // A list that names the set and number gets that printing's price.
+            const exact = item.set && item.cn ? priceMap[MPScry.printKey(item)] : null;
+            const src = exact || scry;
+            const wantFoil = preferFoil || item.foil;
+            const unitPaper = wantFoil && src.usd_foil > 0 ? src.usd_foil : (src.usd || 0);
+            const unitTix = src.tix || 0;
             const qty = item.quantity || 1;
             const acquired = item.acquired || 0;
             const owned = ownedQty(name);
@@ -581,7 +593,7 @@ function renderChaseHuntAndArbitrage(targets, watchlistItems, deckMeta, baseline
 
             // Compute trend indicator (from radar DB or baseline comparison)
             const radarEntry = META_TREND_RADAR_DB.find(r => r.cardName.toLowerCase() === key);
-            const basePrice = radarEntry ? radarEntry.baselineUsd : (updatedBaselines[key] || unitPaper);
+            const basePrice = radarEntry ? radarEntry.baselineUsd : (exact || wantFoil ? unitPaper : (updatedBaselines[key] || unitPaper));
             const deltaPct = basePrice > 0 ? ((unitPaper - basePrice) / basePrice) * 100 : 0;
 
             return {
@@ -590,7 +602,7 @@ function renderChaseHuntAndArbitrage(targets, watchlistItems, deckMeta, baseline
                 owned,
                 have,
                 unitPaper,
-                eur: scry.eur || 0,
+                eur: src.eur || 0,
                 unitTix,
                 remaining,
                 deltaPct,
@@ -633,8 +645,8 @@ function renderChaseHuntAndArbitrage(targets, watchlistItems, deckMeta, baseline
                 const itemCap = Math.max(0.25, itemCapNum).toFixed(2);
                 const dealTxt = dealDelivered.toFixed(2);
                 const tcgLabel = unitPaper > 0 ? `TCGplayer $${unitPaper.toFixed(2)}` : "TCGplayer Search";
-                const binLabel = unitPaper <= 0 ? "eBay Buy It Now" : (bundleOnly ? `eBay free-ship ≤$${dealTxt}` : `eBay BIN ≤$${itemCap} + ship`);
-                const aucLabel = unitPaper <= 0 ? "eBay Auction" : (bundleOnly ? "eBay Auction" : `eBay Auction ≤$${itemCap} + ship`);
+                const binLabel = unitPaper <= 0 ? "eBay Buy It Now" : (bundleOnly ? `eBay under $${dealTxt}, free shipping` : `eBay under $${itemCap}`);
+                const aucLabel = unitPaper <= 0 ? "eBay auctions" : (bundleOnly ? "eBay auctions" : `eBay auctions under $${itemCap}`);
                 const binTitle = unitPaper <= 0 ? "Price not loaded yet. Searches eBay Buy It Now without a price cap."
                     : (bundleOnly
                         ? `Shipping ($${shipShare.toFixed(2)}) is too big a share of this $${unitPaper.toFixed(2)} card. Shows free-shipping Buy It Now listings up to $${dealTxt} (85% of market), or buy it in a bundle.`
@@ -654,7 +666,9 @@ function renderChaseHuntAndArbitrage(targets, watchlistItems, deckMeta, baseline
                 const ebaySoldUrl = `https://www.ebay.com/sch/i.html?_nkw=${exactQuery}&_sacat=19107&LH_Sold=1&LH_Complete=1&_sop=13`;
                 const enc = encodeURIComponent(shopName);
                 const moreLinks = [
-                    ["📊 eBay sold prices (what it really sells for)", ebaySoldUrl],
+                    ["What it sold for on eBay", ebaySoldUrl],
+                    ["eBay auctions", ebayAuctionUrl],
+                    ["Whatnot live streams", `https://www.whatnot.com/search?query=${encodeURIComponent("MTG " + shopName)}&type=livestreams`],
                     ["Card Kingdom", `https://www.cardkingdom.com/catalog/search?search=header&filter%5Bname%5D=${enc}`],
                     ["Cardmarket (Europe)", `https://www.cardmarket.com/en/Magic/Products/Search?searchString=${enc}`],
                     ["CoolStuffInc", `https://www.coolstuffinc.com/main_search.php?pa=searchOnName&page=1&resultsPerPage=25&q=${enc}`],
@@ -668,33 +682,32 @@ function renderChaseHuntAndArbitrage(targets, watchlistItems, deckMeta, baseline
                 if (item.deltaPct >= 5) {
                     trendPill = `<span style="margin-left:6px; font-size:10px; background:rgba(16,185,129,0.15); color:#10b981; padding:1px 5px; border-radius:4px; font-weight:700;">📈 +${item.deltaPct.toFixed(0)}%</span>`;
                 } else if (item.deltaPct <= -5) {
-                    trendPill = `<span style="margin-left:6px; font-size:10px; background:rgba(56,189,248,0.15); color:#38bdf8; padding:1px 5px; border-radius:4px; font-weight:700;">📉 ${item.deltaPct.toFixed(0)}% Buy Dip</span>`;
+                    trendPill = `<span style="margin-left:6px; font-size:10px; background:rgba(56,189,248,0.15); color:#38bdf8; padding:1px 5px; border-radius:4px; font-weight:700;">📉 ${item.deltaPct.toFixed(0)}%</span>`;
                 }
 
                 return `
                     <tr data-card-key="${escapeHtml(name.toLowerCase().trim())}" style="border-bottom:1px solid #1e293b; font-size:12px;">
-                        <td style="padding:10px; color:#10b981; font-weight:700;">${escapeHtml(name)}${trendPill}${bundleOnly ? ` <span class="mp-pill" style="background:rgba(245,158,11,0.15);color:#f59e0b;" title="Shipping would eat more than 30% of this card's price. Buy it in a bundle or on TCGplayer.">📦 ship-heavy</span>` : ""}</td>
+                        <td data-name="${escapeHtml(name)}" data-print="${item.set && item.cn ? escapeHtml(MPScry.printKey(item)) : ""}" style="padding:10px; color:#10b981; font-weight:700;">${escapeHtml(name)}${trendPill}${bundleOnly ? ` <span class="mp-pill" style="background:rgba(245,158,11,0.15);color:#f59e0b;" title="Shipping would eat more than 30% of this card's price. Buy it in a bundle or on TCGplayer.">shipping costs too much</span>` : ""}</td>
                         <td style="padding:10px; color:#cbd5e1;">${item.have} / ${qty}${item.owned > 0 ? ` <span class="mp-pill b" title="Copies found in your imported collection">${item.owned} owned</span>` : ""}</td>
                         <td style="padding:10px; color:#f59e0b; font-weight:700;">$${unitPaper.toFixed(2)}</td>
-                        <td style="padding:10px; color:#38bdf8;">${unitTix.toFixed(2)} TIX</td>
+                        <td style="padding:10px; color:#38bdf8;">${unitTix.toFixed(2)}</td>
                         <td style="padding:10px; color:#94a3b8;">$${(item.basis || 0).toFixed(2)}</td>
                         <td style="padding:10px;">
                             <div style="display:flex; gap:4px; align-items:center;">
                                 <input type="number" step="0.01" placeholder="Paid $" class="basis-input" data-idx="${idx}" style="width:65px; background:#070d17; border:1px solid #334155; color:#f8fafc; padding:4px; border-radius:4px; font-size:11px;">
-                                <button class="log-basis-btn" data-idx="${idx}" style="background:#10b981; color:#030712; border:none; padding:4px 8px; border-radius:4px; font-weight:700; font-size:11px; cursor:pointer;" title="I bought one">+1</button>
-                                ${acquired > 0 ? `<button class="undo-basis-btn" data-idx="${idx}" style="background:transparent; color:#cbd5e1; border:1px solid #475569; padding:3px 7px; border-radius:4px; font-size:11px; cursor:pointer;" title="Undo the last +1">−1</button>` : ""}
+                                <button class="log-basis-btn" data-idx="${idx}" style="background:#10b981; color:#030712; border:none; padding:4px 8px; border-radius:4px; font-weight:700; font-size:11px; cursor:pointer;" title="I bought one">Add</button>
+                                ${acquired > 0 ? `<button class="undo-basis-btn" data-idx="${idx}" style="background:transparent; color:#cbd5e1; border:1px solid #475569; padding:3px 7px; border-radius:4px; font-size:11px; cursor:pointer;" title="Undo the last one">Undo</button>` : ""}
                             </div>
                         </td>
                         <td style="padding:10px;">
                             <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
                                 <a href="${tcgUrl}" target="_blank" rel="noopener" style="color:#f8fafc; background:#1e293b; border:1px solid #475569; padding:4px 7px; border-radius:4px; text-decoration:none; font-size:11px; font-weight:700; white-space:nowrap;" title="TCGplayer search. Market price from Scryfall${eurNote}.">${tcgLabel}</a>
                                 <a href="${ebayBinUrl}" target="_blank" rel="noopener" style="color:#10b981; background:rgba(16,185,129,0.1); border:1px solid #10b981; padding:4px 7px; border-radius:4px; text-decoration:none; font-size:11px; font-weight:700; white-space:nowrap;" title="${escapeHtml(binTitle)}">${binLabel}</a>
-                                <a href="${ebayAuctionUrl}" target="_blank" rel="noopener" style="color:#f59e0b; background:rgba(245,158,11,0.1); border:1px solid #f59e0b; padding:4px 7px; border-radius:4px; text-decoration:none; font-size:11px; font-weight:700; white-space:nowrap;" title="eBay auctions ending soonest, item price cap ${bundleOnly ? dealTxt : itemCap}. Remember to add shipping.">${aucLabel}</a>
                                 <details class="mp-more">
                                     <summary class="mp-more-sum" title="More stores, eBay sold prices, flip calculator and price alert">More ▾</summary>
                                     <div class="mp-more-menu">
-                                        <button class="mp-flip-btn mp-more-link" data-name="${escapeHtml(name)}" data-buy="${dealTxt}" data-sell="${unitPaper.toFixed(2)}">📈 Flip calculator (profit after fees)</button>
-                                        <button class="mp-alert-btn mp-more-link" data-name="${escapeHtml(name)}" data-price="${unitPaper.toFixed(2)}">🔔 Alert me when the price drops</button>
+                                        <button class="mp-flip-btn mp-more-link" data-name="${escapeHtml(name)}" data-buy="${dealTxt}" data-sell="${unitPaper.toFixed(2)}">Work out my profit</button>
+                                        <button class="mp-alert-btn mp-more-link" data-name="${escapeHtml(name)}" data-price="${unitPaper.toFixed(2)}">Set a price target</button>
                                         ${moreLinks}
                                     </div>
                                 </details>
@@ -790,16 +803,7 @@ function renderChaseHuntAndArbitrage(targets, watchlistItems, deckMeta, baseline
                 if (hasLiveFlip && flipPct >= 15) {
                     hotCard = true;
                     borderColor = "#10b981";
-                    signalBadge = `<div style="background:rgba(16,185,129,0.18); border:1px solid #10b981; color:#10b981; padding:5px 8px; border-radius:4px; font-size:11px; font-weight:800; margin-bottom:8px; text-align:center;">🔥 LIVE EBAY ARBITRAGE: +$${flipProfit.toFixed(2)}/ea (${flipPct.toFixed(0)}% UNDER FLOOR)</div>`;
-                } else if (unitSpread >= 5.0 && spreadPctCard >= 25) {
-                    hotCard = unitSpread >= 8.0 && spreadPctCard >= 40; // only a big paper-vs-MTGO gap gets the foil treatment
-                    borderColor = "#f59e0b";
-                    signalBadge = `<div style="background:rgba(245,158,11,0.15); border:1px solid #f59e0b; color:#f59e0b; padding:5px 8px; border-radius:4px; font-size:11px; font-weight:800; margin-bottom:8px; text-align:center;">💎 DIGITAL ➔ PAPER ARB: +$${unitSpread.toFixed(2)}/ea (${spreadPctCard.toFixed(0)}% SPREAD)</div>`;
-                } else if (unitSpread <= -1.0) {
-                    borderColor = "#38bdf8";
-                    signalBadge = `<div style="background:rgba(56,189,248,0.15); border:1px solid #38bdf8; color:#38bdf8; padding:5px 8px; border-radius:4px; font-size:11px; font-weight:800; margin-bottom:8px; text-align:center;">⚡ PAPER UNDER DIGITAL: BUY PAPER / SELL MTGO ($${Math.abs(unitSpread).toFixed(2)} EDGE)</div>`;
-                } else {
-                    signalBadge = `<div style="background:#070d17; border:1px solid #1e293b; color:#64748b; padding:5px 8px; border-radius:4px; font-size:11px; font-weight:700; margin-bottom:8px; text-align:center;">⚖️ PARITY MARKET (LOW ARBITRAGE SPREAD)</div>`;
+                    signalBadge = `<div style="background:rgba(16,185,129,0.18); border:1px solid #10b981; color:#10b981; padding:5px 8px; border-radius:4px; font-size:11px; font-weight:800; margin-bottom:8px; text-align:center;">Listed $${flipProfit.toFixed(2)} under market, before fees and shipping</div>`;
                 }
 
                 const maxSnipe = Math.max(0.99, paperFloor * 0.85).toFixed(2);
@@ -807,21 +811,21 @@ function renderChaseHuntAndArbitrage(targets, watchlistItems, deckMeta, baseline
                 const encoded = encodeURIComponent(`MTG "${name}" -proxy -proxies -playtest -fanart -alter -alters -altered -custom -placeholder -token`);
                 const actionUrl = safeHttpUrl(wMatch?.url) || `https://www.ebay.com/sch/i.html?_nkw=${encoded}&_sacat=19107&LH_BIN=1&_sop=15&_udlo=${minSnipe}&_udhi=${maxSnipe}`;
                 const actionLabel = wMatch?.url
-                    ? `🎯 Open Bookmarked Deal ($${listedCost.toFixed(2)} vs $${paperFloor.toFixed(2)} Floor) ↗`
-                    : `🎯 eBay Buy It Now under $${maxSnipe} (Market $${paperFloor.toFixed(2)}) ↗`;
+                    ? `Open the listing ($${listedCost.toFixed(2)})`
+                    : `Find on eBay under $${maxSnipe}`;
 
                 return `
                     <div class="${hotCard ? "mp-foil-card" : ""}" style="background:#0b1120; border:1px solid ${borderColor}; border-radius:8px; padding:14px; display:flex; flex-direction:column; justify-content:space-between;">
                         <div>
                             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
                                 <span style="font-weight:700; color:#38bdf8; font-size:14px;">${escapeHtml(name)} (x${item.quantity || 1})</span>
-                                ${wMatch ? `<span style="font-size:10px; background:#065f46; color:#10b981; padding:2px 6px; border-radius:4px; font-weight:700;">BOOKMARKED</span>` : ""}
+                                ${wMatch ? `<span style="font-size:10px; background:#065f46; color:#10b981; padding:2px 6px; border-radius:4px; font-weight:700;">Watching</span>` : ""}
                             </div>
                             ${signalBadge}
-                            <div style="font-size:12px; color:#94a3b8; display:flex; justify-content:space-between; margin-bottom:3px;"><span>Paper Floor:</span><strong style="color:#10b981;">$${paperFloor.toFixed(2)}</strong></div>
-                            ${hasLiveFlip ? `<div style="font-size:12px; color:#94a3b8; display:flex; justify-content:space-between; margin-bottom:3px;"><span>Bookmarked eBay Cost:</span><strong style="color:#00ffcc;">$${listedCost.toFixed(2)} (Save$${flipProfit.toFixed(2)})</strong></div>` : ""}
-                            <div style="font-size:12px; color:#94a3b8; display:flex; justify-content:space-between; margin-bottom:3px;"><span>MTGO TIX:</span><strong style="color:#3b82f6;">${tix.toFixed(2)} ($${tixUsd.toFixed(2)})</strong></div>
-                            <div style="font-size:12px; color:#94a3b8; display:flex; justify-content:space-between; margin-top:4px; padding-top:4px; border-top:1px solid #1e293b;"><span>Paper vs. MTGO Delta:</span><strong style="color:${unitSpread >= 0 ? "#f59e0b" : "#38bdf8"};">${unitSpread >= 0 ? "+" : "-"}$${Math.abs(unitSpread).toFixed(2)}</strong></div>
+                            <div style="font-size:12px; color:#94a3b8; display:flex; justify-content:space-between; margin-bottom:3px;"><span>Paper</span><strong style="color:#10b981;">$${paperFloor.toFixed(2)}</strong></div>
+                            ${hasLiveFlip ? `<div style="font-size:12px; color:#94a3b8; display:flex; justify-content:space-between; margin-bottom:3px;"><span>Listing</span><strong style="color:#00ffcc;">$${listedCost.toFixed(2)} (save $${flipProfit.toFixed(2)})</strong></div>` : ""}
+                            <div style="font-size:12px; color:#94a3b8; display:flex; justify-content:space-between; margin-bottom:3px;"><span>MTGO</span><strong style="color:#3b82f6;">${tix.toFixed(2)} ($${tixUsd.toFixed(2)})</strong></div>
+                            <div style="font-size:12px; color:#94a3b8; display:flex; justify-content:space-between; margin-top:4px; padding-top:4px; border-top:1px solid #1e293b;"><span>Difference</span><strong style="color:${unitSpread >= 0 ? "#f59e0b" : "#38bdf8"};">${unitSpread >= 0 ? "+" : "-"}$${Math.abs(unitSpread).toFixed(2)}</strong></div>
                         </div>
                         <a href="${escapeHtml(actionUrl)}" target="_blank" style="margin-top:10px; display:block; text-align:center; background:#1e293b; color:#f8fafc; text-decoration:none; padding:7px; border-radius:4px; font-size:11px; font-weight:700; border:1px solid #10b981;">${actionLabel}</a>
                     </div>
@@ -833,7 +837,7 @@ function renderChaseHuntAndArbitrage(targets, watchlistItems, deckMeta, baseline
         renderSynergyAndTrendRadar(enrichedTargets, watchlistItems, priceMap);
         if (window.MPFeatures2 && window.MPFeatures2.applyHot) window.MPFeatures2.applyHot();
     };
-    loadPricesRobust(cardNames, paint);
+    loadPricesRobust(cardNames, paint, targets.filter((t) => t.set && t.cn));
 }
 
 // 7. Algorithmic Metagame Trend & Cross-Archetype Synergy Radar (Populates on Buy List & Meta Trends)
@@ -1105,7 +1109,7 @@ function initSettingsPanel() {
         // Affiliate disclosure + opt-out
         settingsPanel.insertAdjacentHTML("beforeend", `
             <div style="background:#0b1120; border:1px solid #1e293b; border-radius:8px; padding:18px; max-width:540px; margin-top:16px; display:flex; flex-direction:column; gap:10px; position:relative; z-index:2;">
-                <strong style="color:#38bdf8; font-size:14px;">🤝 Affiliate links</strong>
+                <strong style="color:#38bdf8; font-size:14px;">Affiliate links</strong>
                 <div style="font-size:12px; color:#94a3b8; line-height:1.5;">
                     Some eBay and TCGplayer links in Mirror Pool Scout are affiliate links (eBay Partner Network and Impact).
                     If you click one and buy something, the developer may earn a commission at no extra cost to you.
@@ -1168,6 +1172,7 @@ chrome.storage.onChanged.addListener((changes, namespace) => {
 
     // Inject Whatnot & Live Auction Snipe buttons into each row Actions cell
     function enhanceChaseActionButtons() {
+        return; // these links now live under "More"
         const items = scrapeDOMTargets();
         items.forEach(item => {
             const actionCell = item.rowEl.querySelector("td:last-child");
@@ -1180,7 +1185,7 @@ chrome.storage.onChanged.addListener((changes, namespace) => {
                 wnBtn.href = `https://www.whatnot.com/search?query=${q}&type=livestreams`;
                 wnBtn.target = "_blank";
                 wnBtn.title = `Search live Whatnot streams for ${item.name} under $${snipeCeiling}`;
-                wnBtn.innerText = `⚡ Whatnot Live`;
+                wnBtn.innerText = `Whatnot`;
 
                 const ebAucBtn = actionCell.querySelector("button:last-child, a:last-child");
                 if (ebAucBtn && ebAucBtn.innerText.includes("Auc")) {
@@ -1215,7 +1220,7 @@ chrome.storage.onChanged.addListener((changes, namespace) => {
             const savedLists = (store.savedChaseLists && typeof store.savedChaseLists === "object") ? store.savedChaseLists : {};
             const priceCache = store.scryfallPriceCache || {};
             const deckTitleInput = document.getElementById("deck-name-input");
-            const activeDeckName = (deckTitleInput && deckTitleInput.value.trim()) ? deckTitleInput.value.trim() : "Active Chase Sheet";
+            const activeDeckName = (deckTitleInput && deckTitleInput.value.trim()) ? deckTitleInput.value.trim() : "Current list";
 
             let html = "";
             let grandMarket = domMarketSum;
@@ -1225,10 +1230,10 @@ chrome.storage.onChanged.addListener((changes, namespace) => {
             // Always show the active loaded sheet first
             html += `
                 <div class="mp-deck-summary-item" title="Currently loaded in Buy List">
-                    <div class="mp-deck-name">🟢 ${escapeHtml(activeDeckName)}</div>
+                    <div class="mp-deck-name">${escapeHtml(activeDeckName)}</div>
                     <div class="mp-deck-metrics">
-                        <span>Market: <strong class="mp-val-market">$${domMarketSum.toFixed(2)}</strong></span>
-                        <span>Need: <strong class="mp-val-chase">$${domChaseSum.toFixed(2)}</strong></span>
+                        <span>Total: <strong class="mp-val-market">$${domMarketSum.toFixed(2)}</strong></span>
+                        <span>To buy: <strong class="mp-val-chase">$${domChaseSum.toFixed(2)}</strong></span>
                     </div>
                 </div>
             `;
@@ -1252,10 +1257,10 @@ chrome.storage.onChanged.addListener((changes, namespace) => {
                 const approx = unpriced ? `<span title="${unpriced} card(s) have no price yet. Load this list to price them.">~</span>` : "";
                 html += `
                     <div class="mp-deck-summary-item">
-                        <div class="mp-deck-name">📑 ${escapeHtml(dName)}</div>
+                        <div class="mp-deck-name">${escapeHtml(dName)}</div>
                         <div class="mp-deck-metrics">
-                            <span>Market: <strong class="mp-val-market">${approx}$${dMkt.toFixed(2)}</strong></span>
-                            <span>Need: <strong class="mp-val-chase">${approx}$${dChase.toFixed(2)}</strong></span>
+                            <span>Total: <strong class="mp-val-market">${approx}$${dMkt.toFixed(2)}</strong></span>
+                            <span>To buy: <strong class="mp-val-chase">${approx}$${dChase.toFixed(2)}</strong></span>
                         </div>
                     </div>
                 `;
@@ -1424,18 +1429,14 @@ chrome.storage.onChanged.addListener((changes, namespace) => {
             <div style="display:flex; align-items:center; gap:10px;">
                 <div class="mp-omni-search-wrap">
                     <span style="color:#10b981; font-size:12px;">🔍</span>
-                    <input type="text" id="mp-scryfall-omni" placeholder="Scryfall Instant Lookup (Press Enter to add to Chase)..." />
+                    <input type="text" id="mp-scryfall-omni" placeholder="Type a card name, press Enter to add it" />
                 </div>
                 <span id="mp-omni-status" style="font-size:11px; color:#94a3b8;"></span>
             </div>
             <div style="display:flex; align-items:center; gap:10px;">
                 <div class="mp-mode-pills" id="mp-deck-view-switcher" title="Switch Decklist Display Mode">
-                    <button type="button" class="mp-mode-pill active" data-view="raw">📝 Text List</button>
-                    <button type="button" class="mp-mode-pill" data-view="visual">🖼️ Visual Grid</button>
-                </div>
-                <div class="mp-mode-pills" id="mp-currency-switcher" title="MTGGoldfish Style Ecosystem Filter">
-                    <button type="button" class="mp-mode-pill active" data-curr="all">Paper + MTGO</button>
-                    <button type="button" class="mp-mode-pill" data-curr="snipe">⚡ Deals Under 85%</button>
+                    <button type="button" class="mp-mode-pill active" data-view="raw">Text</button>
+                    <button type="button" class="mp-mode-pill" data-view="visual">Pictures</button>
                 </div>
             </div>
         `;
@@ -1447,7 +1448,7 @@ chrome.storage.onChanged.addListener((changes, namespace) => {
         omniInput.addEventListener("keydown", async (e) => {
             if (e.key === "Enter" && omniInput.value.trim()) {
                 const query = omniInput.value.trim();
-                omniStatus.innerText = "Querying Scryfall...";
+                omniStatus.innerText = "Looking…";
                 try {
                     const res = await fetch(`https://api.scryfall.com/cards/named?fuzzy=${encodeURIComponent(query)}`);
                     if (res.ok) {
@@ -1464,10 +1465,10 @@ chrome.storage.onChanged.addListener((changes, namespace) => {
                         omniInput.value = "";
                         renderVisualDeckGrid();
                     } else {
-                        omniStatus.innerHTML = `<span style="color:#f59e0b;">Card not found on Scryfall</span>`;
+                        omniStatus.innerHTML = `<span style="color:#f59e0b;">No card found with that name</span>`;
                     }
                 } catch (err) {
-                    omniStatus.innerText = "Lookup error";
+                    omniStatus.innerText = "Couldn’t look that up. Try again.";
                 }
             }
         });
@@ -1517,8 +1518,8 @@ chrome.storage.onChanged.addListener((changes, namespace) => {
         const lines = MPLists.parse(ta.value).cards.map(c => `${c.quantity || 1} ${c.cardName}${c.set ? ` (${c.set})` : ""}`);
         if (lines.length === 0) {
             grid.innerHTML = `<div style="grid-column:1/-1; color:#94a3b8; text-align:center; padding:20px; display:flex; flex-direction:column; align-items:center; gap:10px;">
-                <div>Nothing to preview yet. Paste or scrape a decklist, then switch back here to see card art.</div>
-                <button type="button" class="btn mp-empty-to-text">✏️ Paste a decklist (Text List)</button>
+                <div>Nothing to show yet. Paste a list first.</div>
+                <button type="button" class="btn mp-empty-to-text">Paste a list</button>
             </div>`;
             return;
         }
@@ -1579,21 +1580,23 @@ chrome.storage.onChanged.addListener((changes, namespace) => {
 
     // 3. Hydrate Cards to Buy Table Rows with Scryfall Art Crop, Set Badge & Mana Pips
     async function hydrateTableRowsWithScryfall() {
-        const rows = document.querySelectorAll("table tbody tr, tr");
+        const rows = document.querySelectorAll("#procurement-tbody tr");
         for (const tr of rows) {
             const firstTd = tr.querySelector("td:first-child");
             if (!firstTd || firstTd.querySelector(".mp-card-cell-wrap")) continue;
 
-            const rawName = firstTd.innerText.trim();
+            const rawName = firstTd.dataset.name || firstTd.innerText.trim();
+            const pills = [...firstTd.querySelectorAll(".mp-pill")];
             const cleanName = sanitizeCardTitle(rawName);
             if (!cleanName || cleanName.length < 2) continue;
+            if (firstTd.colSpan > 1) continue; // a message, not a card
             firstTd.dataset.cardName = cleanName; // keep the real name; the cell text gains badges below
             const safeName = escapeHtml(cleanName);
 
             // Art, set and mana cost come from the same batched Scryfall response as the prices (window.mpPriceMap),
             // so there is no per-card request to rate-limit or to fail silently.
             const pm = window.mpPriceMap || {};
-            const meta = pm[cleanName.toLowerCase()] || pm[cleanName.toLowerCase().split(" // ")[0]];
+            const meta = (firstTd.dataset.print && pm[firstTd.dataset.print]) || pm[cleanName.toLowerCase()] || pm[cleanName.toLowerCase().split(" // ")[0]];
             const artUrl = (meta && meta.art) ? meta.art : `https://api.scryfall.com/cards/named?fuzzy=${encodeURIComponent(cleanName)}&format=image&version=art_crop`;
             firstTd.innerHTML = `
                 <div class="mp-card-cell-wrap">
@@ -1606,6 +1609,7 @@ chrome.storage.onChanged.addListener((changes, namespace) => {
                     </div>
                 </div>
             `;
+            if (pills.length) firstTd.querySelector(".mp-card-meta-sub").after(...pills);
             const thumb = firstTd.querySelector(".mp-art-thumb");
             if (thumb) thumb.addEventListener("error", () => { thumb.style.display = "none"; }, { once: true });
         }
@@ -1641,11 +1645,7 @@ chrome.storage.onChanged.addListener((changes, namespace) => {
                 <div class="mp-deck-progress-track" title="${totalAcq} / ${totalReq} Cards Acquired (${ratioPct}%)">
                     <div class="mp-deck-progress-fill" style="width:${ratioPct}%;"></div>
                 </div>
-                <div class="mp-deck-quick-snipe">
-                    <a class="mp-mini-pill" href="https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent("MTG " + deckTitle + " lot")}&LH_Auction=1&_sop=1" target="_blank" title="Find live eBay auctions for this deck">🎯 eBay Auctions</a>
-                    <a class="mp-mini-pill" href="https://www.whatnot.com/search?query=${encodeURIComponent("MTG " + deckTitle)}&type=livestreams" target="_blank" title="Search live Whatnot streams">⚡ Whatnot</a>
-                    <a class="mp-mini-pill" href="https://www.tcgplayer.com/massentry" target="_blank" title="Open TCGplayer Mass Entry">🛒 TCG Mass Entry</a>
-                </div>
+
             `;
             card.appendChild(prog);
         });

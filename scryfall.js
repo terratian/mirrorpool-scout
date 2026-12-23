@@ -92,7 +92,28 @@
         return { prices, missing, failed: failedBatches > 0 && Object.keys(prices).length === 0, partial: failedBatches > 0, error: lastError };
     }
 
-    const api = { fetchPrices, fetchJson };
+    // One exact printing (set + collector number), for lists that name it.
+    const printKey = (c) => `#${String(c.set).toLowerCase()}|${String(c.cn).toLowerCase()}`;
+    async function fetchPrints(list) {
+        const uniq = Array.from(new Map((list || []).map((c) => [printKey(c), c])).values());
+        const out = {};
+        for (let i = 0; i < uniq.length; i += 75) {
+            const r = await fetchJson("https://api.scryfall.com/cards/collection", {
+                method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" },
+                body: JSON.stringify({ identifiers: uniq.slice(i, i + 75).map((c) => ({ set: String(c.set).toLowerCase(), collector_number: String(c.cn) })) })
+            }, 3);
+            if (r.ok) (r.data.data || []).forEach((card) => {
+                const k = printKey({ set: card.set, cn: card.collector_number });
+                const asked = uniq.find((c) => printKey(c) === k);
+                // A wrong number in the list must not put another card's price on this one.
+                if (asked && card.name.toLowerCase().split(" // ")[0] === String(asked.cardName).toLowerCase().split(" // ")[0].trim()) out[k] = toEntry(card);
+            });
+            await sleep(100);
+        }
+        return out;
+    }
+
+    const api = { fetchPrices, fetchPrints, printKey, fetchJson };
     root.MPScry = api;
     if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof self !== "undefined" ? self : globalThis);

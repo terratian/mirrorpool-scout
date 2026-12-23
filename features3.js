@@ -36,7 +36,7 @@
                 <div>${money(r.items)}</div><div>${money(r.ship)}<span style="color:#64748b;font-size:11px"> (${r.orders} order${r.orders === 1 ? "" : "s"})</span></div>
                 <div>${money(r.tax)}</div><div style="font-weight:800;color:#e2e8f0">${money(r.total)}</div><div style="color:#94a3b8">${r.cards ? money(r.perCard) : "n/a"}</div></div>`;
         }).join("");
-        const head = `<div style="${G}color:#94a3b8;font-weight:700"><div style="text-align:left">Store</div><div>Items</div><div>Shipping</div><div>Tax</div><div>Landed total</div><div>Per card</div></div>`;
+        const head = `<div style="${G}color:#94a3b8;font-weight:700"><div style="text-align:left">Store</div><div>Items</div><div>Shipping</div><div>Tax</div><div>Total</div><div>Per card</div></div>`;
         const splitTxt = split ? `Best split order: <strong style="color:#4ade80">${money(split.total)}</strong> across ${split.parts.length} store${split.parts.length === 1 ? "" : "s"} (${split.parts.map((p) => `${esc(p.label)} ${p.cards} card${p.cards === 1 ? "" : "s"}`).join(", ")})${best && split.total < best.total - 0.005 ? `, saves ${money(best.total - split.total)} vs the best single store.` : "."}` : "";
         const IG = "display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr 1fr;gap:6px;align-items:center;padding:4px 8px;font-size:12px;";
         const inputs = `<div style="${IG}color:#94a3b8"><div>Store</div><div>Price vs TCGplayer</div><div>Shipping per order</div><div>Free over</div><div>Cards per order</div></div>` + Object.keys(cfg.stores).map((k) => {
@@ -45,11 +45,11 @@
             return `<div style="${IG}"><label><input type="checkbox" data-ls="${k}.on" ${s.on ? "checked" : ""}> ${esc(s.label)}</label><div>${f("pricePct", 56, "1")}%</div><div>$${f("ship", 60, "0.01")}</div><div>$${f("freeOver", 56, "0.01")}</div><div>${f("perOrder", 52, "1")}</div></div>`;
         }).join("");
         card.innerHTML = `
-            <div style="font-weight:700;font-size:14px;color:var(--accent-teal);margin-bottom:4px">🚚 Landed cost by store (estimate)</div>
+            <div style="font-weight:700;font-size:14px;color:var(--accent-teal);margin-bottom:4px">Total by store, delivered (estimate)</div>
             <div style="font-size:12px;color:#94a3b8;margin-bottom:10px">What the ${res.totalCards} card${res.totalCards === 1 ? "" : "s"} you still need would cost delivered: price + shipping + tax. These are estimates from Scryfall's TCGplayer market price and the shipping rules below. Check each store's cart before you pay.</div>
             ${res.totalCards ? `<div style="overflow-x:auto"><div style="min-width:560px">${head}${tr}</div></div>
             <div style="font-size:12px;color:#cbd5e1;margin:10px 0">${splitTxt}</div>` : `<div style="font-size:12px;color:#94a3b8">Add a deck or list and the totals appear here.</div>`}
-            <details style="margin-top:6px"${wasOpen ? " open" : ""}><summary style="cursor:pointer;color:#93c5fd;font-size:12px">Edit shipping, tax and price assumptions</summary>
+            <details style="margin-top:6px"${wasOpen ? " open" : ""}><summary style="cursor:pointer;color:#93c5fd;font-size:12px">Change shipping, tax and prices</summary>
               <div style="font-size:11px;color:#94a3b8;margin:8px 0">Defaults are rough placeholders. Set each store to what you actually pay. "Price vs TCGplayer" is how that store's prices usually compare to TCGplayer market (e.g. 95 or 110). "Free over" is the order subtotal where shipping is free (0 = never). "Cards per order" is how many cards you expect to bundle in one order or seller.</div>
               <div style="overflow-x:auto"><div style="min-width:520px">${inputs}</div></div>
               <div style="margin-top:8px;font-size:12px">Sales tax % <input type="number" step="0.01" min="0" data-ls="taxPct" value="${cfg.taxPct}" style="width:64px"> &nbsp; EUR→USD <input type="number" step="0.01" min="0" data-ls="eurUsd" value="${cfg.eurUsd}" style="width:64px"> <button class="mp-btn" id="ls-reset" type="button" style="margin-left:8px">Reset to defaults</button></div>
