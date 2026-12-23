@@ -60,6 +60,10 @@ function extractBestEbayCardName(rawTitle) {
             if (searchTitle.length < 3) searchTitle = rawTitle.split("|")[0].trim();
         }
 
+        // Set and card number, when the seller filled them in: they decide which version gets priced.
+        const specific = (re) => { for (const l of labels) if (re.test(l.innerText.trim()) && l.nextElementSibling) return l.nextElementSibling.innerText.trim(); return ""; };
+        const setText = specific(/^set\b/i), numberText = specific(/^card number\b/i);
+
         // Foil: item-specific "Finish" wins, else the title (but not "non-foil"/"NF").
         let finishText = "";
         for (const label of labels) {
@@ -182,7 +186,7 @@ function extractBestEbayCardName(rawTitle) {
         let trueMarketFloor = "";
 
         // 4. Query Background Scryfall Engine
-        chrome.runtime.sendMessage({ action: "fetchComps", cardName: searchTitle, foil: isFoil }, (res) => {
+        chrome.runtime.sendMessage({ action: "fetchComps", cardName: searchTitle, listingText: rawTitle, setText, numberText, foil: isFoil }, (res) => {
             const verdictContainer = badge.querySelector('#mp-deal-verdict-container');
             const warn = (msg) => {
                 verdictContainer.innerHTML = `
@@ -205,20 +209,29 @@ function extractBestEbayCardName(rawTitle) {
                 verdictContainer.innerHTML = `<div style="background:#30363d; color:#c9d1d9; padding:5px; text-align:center; border-radius:4px; font-weight:700; font-size:11px;">Non-USD or unreadable price — no verdict</div>`;
                 return;
             }
-            const tcgShipping = rawMarketPrice >= 50.00 ? 0.00 : 1.22;
-            trueMarketFloor = (rawMarketPrice + tcgShipping).toFixed(2);
-            const discountPct = ((parseFloat(trueMarketFloor) - totalCost) / parseFloat(trueMarketFloor)) * 100;
-
-            let dealBanner = '';
-            if (discountPct >= 20) dealBanner = `<div style="background:#238636; color:#fff; padding:5px; text-align:center; border-radius:4px; font-weight:700; font-size:11px; margin-bottom:6px;">🔥 S-TIER DEAL: ${discountPct.toFixed(0)}% UNDER MARKET</div>`;
-            else if (discountPct >= 5) dealBanner = `<div style="background:#1f6feb; color:#fff; padding:5px; text-align:center; border-radius:4px; font-weight:700; font-size:11px; margin-bottom:6px;">✅ GOOD DEAL: ${discountPct.toFixed(0)}% UNDER MARKET</div>`;
-            else if (discountPct >= -5) dealBanner = `<div style="background:#eab308; color:#000; padding:5px; text-align:center; border-radius:4px; font-weight:700; font-size:11px; margin-bottom:6px;">⚖️ FAIR MARKET VALUE</div>`;
-            else dealBanner = `<div style="background:#da3633; color:#fff; padding:5px; text-align:center; border-radius:4px; font-weight:700; font-size:11px; margin-bottom:6px;">⚠️ OVERPRICED: ${Math.abs(discountPct).toFixed(0)}% OVER MARKET</div>`;
+            // The postage a buyer would pay elsewhere, so a price with free shipping is compared fairly.
+            const delivered = (p) => p + (p >= 50 ? 0 : 1.22);
+            const v = res.version;
+            const low = delivered(rawMarketPrice), high = v && !v.exact && v.high ? delivered(v.high) : low;
+            trueMarketFloor = low.toFixed(2);
+            const said = v ? MPVersions.verdict(totalCost, low, high) : { kind: "unknown" };
+            const oneVersion = Boolean(v && v.exact);
+            const every = oneVersion ? "" : " EVERY VERSION";
+            const banner = (bg, fg, text) => `<div style="background:${bg}; color:${fg}; padding:5px; text-align:center; border-radius:4px; font-weight:700; font-size:11px; margin-bottom:6px;">${text}</div>`;
+            const dealBanner = said.kind === "steal" ? banner("#238636", "#fff", `🔥 ${said.pct}% UNDER${every || " MARKET"}`)
+                : said.kind === "good" ? banner("#1f6feb", "#fff", `✅ ${said.pct}% UNDER${every || " MARKET"}`)
+                : said.kind === "fair" ? banner("#eab308", "#000", "⚖️ FAIR MARKET VALUE")
+                : said.kind === "over" ? banner("#da3633", "#fff", `⚠️ ${said.pct}% OVER${every || " MARKET"}`)
+                : banner("#30363d", "#c9d1d9", said.kind === "depends" ? "FAIR PRICE DEPENDS ON THE VERSION" : "COULDN’T TELL WHICH VERSION THIS IS");
+            const versionLine = oneVersion ? `Priced as: ${escHtml(v.label)}, ${isFoil ? "foil" : "non-foil"}`
+                : v ? `${v.count} versions fit this title. Check the set and number on the card.` : "";
+            const marketText = !v ? "not sure" : high > low ? `$${low.toFixed(2)} to $${high.toFixed(2)}` : `$${trueMarketFloor}`;
 
             verdictContainer.innerHTML = `
                 ${dealBanner}
+                ${versionLine ? `<div style="font-size:11px; color:#c9d1d9; margin-bottom:5px;">${versionLine}</div>` : ""}
                 <div style="display:flex; justify-content:space-between; font-size:11px; color:#8b949e; border-top:1px solid #1e293b; padding-top:4px;">
-                    <span>Scryfall Floor: <strong style="color:#00ffcc;">$${trueMarketFloor}</strong></span>
+                    <span>Market, with postage: <strong style="color:#00ffcc;">${marketText}</strong></span>
                     <span>MTGO: <strong style="color:#38bdf8;">${res.prices ? res.prices.tix : 'N/A'} TIX</strong></span>
                 </div>
             `;

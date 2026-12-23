@@ -8,7 +8,7 @@ rm -rf dist-firefox && mkdir dist-firefox && (cd dist && cp -r . ../dist-firefox
 python3 - <<'PY'
 import json
 p="dist-firefox/manifest.json"; m=json.load(open(p))
-m["background"]={"scripts":["affiliate.js","scryfall.js","background.js"]}
+m["background"]={"scripts":["affiliate.js","scryfall.js","versionmatch.js","background.js"]}
 m["browser_specific_settings"]={"gecko":{"id":"scout@mirrorpool.app","strict_min_version":"128.0","data_collection_permissions":{"required":["none"]}}}
 json.dump(m,open(p,"w"),indent=2)
 PY

@@ -54,6 +54,7 @@
         "*://*.cardmarket.com/*"
       ],
       "js": [
+        "versionmatch.js",
         "content.js"
       ],
       "css": [

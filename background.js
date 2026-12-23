@@ -1,6 +1,6 @@
 // --- Mirror Pool Scout: Background Router & Scryfall Pricing Engine ---
 
-try { importScripts("affiliate.js", "scryfall.js"); } catch (e) { /* optional: only used to tag eBay links in notifications */ }
+try { importScripts("affiliate.js", "scryfall.js", "versionmatch.js"); } catch (e) { /* optional: only used to tag eBay links in notifications */ }
 
 // ---------------- Price alerts ----------------
 // Storage: mpAlerts { [cardKey]: { name, target, lastPrice, lastAt } }, mpAlertSettings { enabled, intervalMin },
@@ -202,13 +202,24 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                         const isFoilListing = typeof message.foil === "boolean"
                             ? message.foil
                             : (/\bfoil\b/i.test(rawTitle) && !/\bnon[-\s]?foil\b/i.test(rawTitle));
-                        const bestUsd = isFoilListing
-                            ? (card.prices?.usd_foil || card.prices?.usd || "0.00")
-                            : (card.prices?.usd || card.prices?.usd_foil || "0.00");
-
+                        // Same name, many versions: find the one this listing is selling before quoting a price.
+                        const named = card;
+                        let version = null;
+                        try {
+                            const pr = await fetch(`https://api.scryfall.com/cards/search?unique=prints&q=${encodeURIComponent(`!"${card.name}"`)}`);
+                            const list = pr.ok ? await pr.json() : null;
+                            if (list && Array.isArray(list.data) && list.data.length) {
+                                version = MPVersions.matchVersions(list.data, message.listingText || rawTitle, { foil: isFoilListing, set: message.setText, number: message.numberText });
+                                if (list.has_more) version.exact = version.exact && Boolean(message.numberText);
+                            }
+                        } catch (e) { /* no version list: say so below rather than quote a guess */ }
+                        if (version && version.exact && version.card) card = version.card;
+                        const p0 = card.prices || {};
+                        const bestUsd = version && version.count ? (version.low || 0).toFixed(2) : ((isFoilListing ? p0.usd_foil : p0.usd) || "0.00");
                         sendResponse({
                             found: true,
-                            name: card.name,
+                            name: named.name,
+                            version: version ? { exact: Boolean(version.exact), count: version.count, low: version.low, high: version.high, label: version.label } : null,
                             usd: bestUsd,
                             usd_foil: card.prices?.usd_foil || "0.00",
                             tix: card.prices?.tix || "0.00",
