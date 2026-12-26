@@ -148,6 +148,10 @@ function extractBestEbayCardName(rawTitle) {
             <div id="mp-deal-verdict-container">
                 <div style="font-size:11px; color:#94a3b8; padding:4px 0;">⏳ Querying Scryfall API benchmarks...</div>
             </div>
+            <div id="mp-ending-row" style="display:none; gap:6px; margin-top:8px; align-items:center;">
+                <button id="mp-btn-ending" style="flex:1; padding:7px 5px; border-radius:4px; background:#1e293b; border:1px solid #eab308; color:#fde68a; font-weight:700; font-size:11px; cursor:pointer;"></button>
+                <select id="mp-ending-lead" aria-label="How long before it ends" style="padding:6px 4px; border-radius:4px; background:#0b1120; border:1px solid #334155; color:#f8fafc; font-size:11px;"></select>
+            </div>
             <div style="display:flex; gap:6px; margin-top:8px;">
                 <button id="mp-btn-save" style="flex:1; padding:7px 5px; border-radius:4px; background:#10b981; border:none; color:#030712; font-weight:800; font-size:11px; cursor:pointer;">📥 + Watchlist</button>
                 <button id="mp-btn-procure" style="flex:1; padding:7px 5px; border-radius:4px; background:#1e293b; border:1px solid #334155; color:#f8fafc; font-weight:700; font-size:11px; cursor:pointer;">🎯 + Buy List</button>
@@ -183,6 +187,27 @@ function extractBestEbayCardName(rawTitle) {
             badge.querySelector("#mp-deal-verdict-container").before(box);
         });
 
+        // Auction-ending alert: only when eBay's page gives an exact end time that hasn't passed.
+        const auctionNo = isAuction && /(^|\.)ebay\.com$/.test(location.hostname) ? (location.pathname.match(/\/itm\/(?:[^/]+\/)?(\d{9,15})/) || [])[1] : null;
+        if (auctionNo) {
+            let endsAt = null;
+            for (const s of document.scripts) { endsAt = MPEnding.endFromText(s.textContent); if (endsAt) break; }
+            if (endsAt && endsAt > Date.now()) {
+                const row = badge.querySelector("#mp-ending-row"), btn = badge.querySelector("#mp-btn-ending"), lead = badge.querySelector("#mp-ending-lead");
+                MPEnding.LEADS.forEach((m) => { const o = document.createElement("option"); o.value = m; o.textContent = m === 60 ? "1 hour before" : `${m} min before`; lead.append(o); });
+                lead.value = "10";
+                let on = false;
+                const show = () => { btn.textContent = on ? "✓ Alert is on. Turn off" : "⏰ Tell me before it ends"; btn.style.background = on ? "#3f2f06" : "#1e293b"; };
+                const store = (change) => chrome.storage.local.get({ mpEnding: {} }, (r) => { const all = r.mpEnding || {}; change(all); chrome.storage.local.set({ mpEnding: all }, () => { if (chrome.runtime.lastError) { btn.textContent = "⚠ Couldn't save"; return; } show(); }); });
+                const save = () => store((all) => { all[auctionNo] = { title: rawTitle.slice(0, 120), url: `https://www.ebay.com/itm/${auctionNo}`, endsAt, lead: Number(lead.value) }; });
+                chrome.storage.local.get({ mpEnding: {} }, (r) => { const e = (r.mpEnding || {})[auctionNo]; if (e) { on = true; lead.value = String(e.lead); } show(); row.style.display = "flex"; });
+                btn.addEventListener("click", () => { on = !on; if (on) save(); else store((all) => { delete all[auctionNo]; }); });
+                lead.addEventListener("change", () => { if (on) save(); });
+                // It rang, or was turned off from the dashboard
+                chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && c.mpEnding && on && !(c.mpEnding.newValue || {})[auctionNo]) { on = false; show(); } });
+            }
+        }
+
         let trueMarketFloor = "";
 
         // 4. Query Background Scryfall Engine
@@ -217,9 +242,10 @@ function extractBestEbayCardName(rawTitle) {
             const said = v ? MPVersions.verdict(totalCost, low, high) : { kind: "unknown" };
             const oneVersion = Boolean(v && v.exact);
             const every = oneVersion ? "" : " EVERY VERSION";
+            const soFar = isAuction ? " SO FAR" : ""; // a bid can still go up
             const banner = (bg, fg, text) => `<div style="background:${bg}; color:${fg}; padding:5px; text-align:center; border-radius:4px; font-weight:700; font-size:11px; margin-bottom:6px;">${text}</div>`;
-            const dealBanner = said.kind === "steal" ? banner("#238636", "#fff", `🔥 ${said.pct}% UNDER${every || " MARKET"}`)
-                : said.kind === "good" ? banner("#1f6feb", "#fff", `✅ ${said.pct}% UNDER${every || " MARKET"}`)
+            const dealBanner = said.kind === "steal" ? banner("#238636", "#fff", `🔥 ${said.pct}% UNDER${every || " MARKET"}${soFar}`)
+                : said.kind === "good" ? banner("#1f6feb", "#fff", `✅ ${said.pct}% UNDER${every || " MARKET"}${soFar}`)
                 : said.kind === "fair" ? banner("#eab308", "#000", "⚖️ FAIR MARKET VALUE")
                 : said.kind === "over" ? banner("#da3633", "#fff", `⚠️ ${said.pct}% OVER${every || " MARKET"}`)
                 : banner("#30363d", "#c9d1d9", said.kind === "depends" ? "FAIR PRICE DEPENDS ON THE VERSION" : "COULDN’T TELL WHICH VERSION THIS IS");

@@ -22,6 +22,7 @@ for cs in m.get("content_scripts", []):
 files.update(m.get("icons", {}).values())
 files.update(m.get("action", {}).get("default_icon", {}).values())
 if m.get("action", {}).get("default_popup"): files.add(m["action"]["default_popup"])
+files.update(re.findall(r'"([\w-]+\.js)"', re.search(r"importScripts\((.*?)\)", open(m["background"]["service_worker"], encoding="utf-8").read()).group(1)))
 html = open("dashboard.html", encoding="utf-8").read()
 files.update(re.findall(r'(?:src|href)="([^"#:]+\.(?:js|css|png|svg))"', html))
 for js in ("dashboard.js", "auto-detector.js", "content.js"):

@@ -1,6 +1,6 @@
 // --- Mirror Pool Scout: Background Router & Scryfall Pricing Engine ---
 
-try { importScripts("affiliate.js", "scryfall.js", "versionmatch.js"); } catch (e) { /* optional: only used to tag eBay links in notifications */ }
+try { importScripts("affiliate.js", "scryfall.js", "versionmatch.js", "endingsoon.js"); } catch (e) { /* optional: only used to tag eBay links in notifications */ }
 
 // ---------------- Price alerts ----------------
 // Storage: mpAlerts { [cardKey]: { name, target, lastPrice, lastAt } }, mpAlertSettings { enabled, intervalMin },
@@ -19,7 +19,7 @@ chrome.runtime.onInstalled.addListener(mpScheduleAlarm);
 // Before an update changes anything, keep a copy of the user's lists so nothing can be lost (restorable in Settings > Backup).
 chrome.runtime.onInstalled.addListener((d) => {
     if (!d || d.reason !== "update") return;
-    const KEEP = ["savedChaseLists", "mpBookmarks", "mpCollection", "procurementTargets", "watchlist", "watchlist_cards", "card_chase", "deckMeta", "currentDecklist", "mpAlerts", "mpLanded", "mpFlipSettings", "mpShipSettings"];
+    const KEEP = ["savedChaseLists", "mpBookmarks", "mpCollection", "procurementTargets", "watchlist", "watchlist_cards", "card_chase", "deckMeta", "currentDecklist", "mpAlerts", "mpEnding", "mpLanded", "mpFlipSettings", "mpShipSettings"];
     chrome.storage.local.get(KEEP, (all) => {
         chrome.storage.local.set({ mpPreUpdateSnapshot: { from: d.previousVersion || "", at: Date.now(), data: all } });
     });
@@ -108,6 +108,47 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 });
 // ---------------- end price alerts ----------------
+
+// ---------------- Auction-ending alerts ----------------
+// One timer per auction the user asks about. The end time was read from the listing page when they pressed the button.
+const MP_END = "mp-end-";
+let mpEndWork = Promise.resolve();
+function mpEndingSync() { mpEndWork = mpEndWork.then(mpEndingSyncNow).catch(() => {}); return mpEndWork; }
+async function mpEndingSyncNow() {
+    const { mpEnding } = await chrome.storage.local.get({ mpEnding: {} });
+    const now = Date.now(), keep = {};
+    for (const [item, e] of Object.entries(mpEnding || {})) {
+        const at = self.MPEnding.ringAt(e, now);
+        if (at === null) continue; // already over
+        keep[item] = e;
+    }
+    for (const a of await chrome.alarms.getAll()) if (a.name.startsWith(MP_END) && !keep[a.name.slice(MP_END.length)]) await chrome.alarms.clear(a.name);
+    for (const [item, e] of Object.entries(keep)) {
+        const at = self.MPEnding.ringAt(e, now);
+        if (at <= now) { await mpEndingRing(item, e); delete keep[item]; await chrome.alarms.clear(MP_END + item); }
+        else await chrome.alarms.create(MP_END + item, { when: at });
+    }
+    if (Object.keys(keep).length !== Object.keys(mpEnding || {}).length) await chrome.storage.local.set({ mpEnding: keep });
+}
+async function mpEndingRing(item, e) {
+    const id = "mp-ending-" + item;
+    const { mpAlertLinks } = await chrome.storage.local.get({ mpAlertLinks: {} });
+    let url = e.url;
+    try { if (self.MPAffiliate) url = self.MPAffiliate.decorate(url); } catch (_) { /* keep plain url */ }
+    const links = Object.fromEntries(Object.entries(mpAlertLinks || {}).slice(-30)); links[id] = url;
+    await chrome.storage.local.set({ mpAlertLinks: links });
+    const when = new Date(e.endsAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+    chrome.notifications.create(id, {
+        type: "basic", iconUrl: "icon128.png", priority: 2, requireInteraction: true,
+        title: `Auction ends in ${self.MPEnding.left(e.endsAt - Date.now())}`,
+        message: `${e.title}. Ends at ${when}. Click to open it.`
+    });
+}
+chrome.runtime.onInstalled.addListener(mpEndingSync);
+chrome.runtime.onStartup.addListener(mpEndingSync);
+chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && c.mpEnding) mpEndingSync(); });
+chrome.alarms.onAlarm.addListener((a) => { if (a.name.startsWith(MP_END)) mpEndingSync(); });
+// ---------------- end auction-ending alerts ----------------
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     // 1. Route migrated datasets from Popup / Content Scripts into Storage

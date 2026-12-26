@@ -668,7 +668,8 @@ function renderChaseHuntAndArbitrage(targets, watchlistItems, deckMeta, baseline
                 const moreLinks = [
                     ["What it sold for on eBay", ebaySoldUrl],
                     ["eBay auctions", ebayAuctionUrl],
-                    ["Whatnot live streams", `https://www.whatnot.com/search?query=${encodeURIComponent("MTG " + shopName)}&type=livestreams`],
+                    ["Whatnot live shows", `https://www.whatnot.com/search?query=${enc}&searchVertical=LIVESTREAM`],
+                    ["Whatnot listings", `https://www.whatnot.com/search?query=${enc}&searchVertical=PRODUCT`],
                     ["Card Kingdom", `https://www.cardkingdom.com/catalog/search?search=header&filter%5Bname%5D=${enc}`],
                     ["Cardmarket (Europe)", `https://www.cardmarket.com/en/Magic/Products/Search?searchString=${enc}`],
                     ["CoolStuffInc", `https://www.coolstuffinc.com/main_search.php?pa=searchOnName&page=1&resultsPerPage=25&q=${enc}`],
@@ -1182,7 +1183,7 @@ chrome.storage.onChanged.addListener((changes, namespace) => {
                 
                 const wnBtn = document.createElement("a");
                 wnBtn.className = "mp-snipe-btn mp-whatnot-snipe";
-                wnBtn.href = `https://www.whatnot.com/search?query=${q}&type=livestreams`;
+                wnBtn.href = `https://www.whatnot.com/search?query=${q}&searchVertical=LIVESTREAM`;
                 wnBtn.target = "_blank";
                 wnBtn.title = `Search live Whatnot streams for ${item.name} under $${snipeCeiling}`;
                 wnBtn.innerText = `Whatnot`;
