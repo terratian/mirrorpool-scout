@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Mirror Pool Scout",
   "version": "1.6.0",
-  "description": "Live MTG market procurement, visual decklist parsing, and financial tracking.",
+  "description": "Price the cards on your Magic deck list and see if an eBay listing is a fair deal, shipping included.",
   "permissions": [
     "storage",
     "activeTab",
