@@ -471,7 +471,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 // ---------------- MirrorPool records ----------------
 // Downloads the public list of listings that have a MirrorPool record, then compares here in the browser.
 // The page the buyer is looking at is never sent anywhere.
-const MP_LIST_URL = "https://mirrorpoolalpha.vercel.app/api/scout/listings";
+const MP_LIST_URL = "https://mirrorpool.io/api/scout/listings";
 async function mpRecordFor(item) {
     const { mpRecordList: kept } = await chrome.storage.local.get({ mpRecordList: null });
     let list = kept && Array.isArray(kept.listings) ? kept.listings : [];

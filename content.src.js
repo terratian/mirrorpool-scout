@@ -170,7 +170,7 @@ function extractBestEbayCardName(rawTitle) {
             box.id = "mp-provenance";
             box.style.cssText = "border:2px solid #00d9ae; border-radius:6px; padding:9px 10px; margin-bottom:8px; background:#06231f;";
             const link = document.createElement("a");
-            link.href = `https://mirrorpoolalpha.vercel.app/report/${r.reportNo}`;
+            link.href = `https://mirrorpool.io/report/${r.reportNo}`;
             link.target = "_blank"; link.rel = "noopener";
             link.textContent = `See its record: ${r.reportNo}`;
             link.style.cssText = "display:inline-block; margin-top:6px; color:#00ffcc; font-size:12px; font-weight:700; text-decoration:underline;";

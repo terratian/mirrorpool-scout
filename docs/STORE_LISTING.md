@@ -34,7 +34,7 @@ Lists, bookmarks and settings are stored in your browser. Back them up to a file
 Free to use with a small watermark. An optional $9 lifetime key removes it and supports a solo developer. Card prices come from Scryfall. Some links are affiliate links.
 
 ## Privacy tab
-- Privacy policy URL: https://terratian.github.io/mirrorpool-scout/privacy.html (open it in a browser first to confirm it loads; GitHub Pages must be serving /docs)
+- Privacy policy URL: https://mirrorpool.io/privacy/scout
 - Data usage: no user data is collected by me. Tick "Authentication information" only if the form asks about the licence key; it goes to Gumroad for verification. Certify: not sold, not used for unrelated purposes, not used for credit.
 - Remote code: No.
 
