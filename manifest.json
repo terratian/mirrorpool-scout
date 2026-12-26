@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Mirror Pool Scout",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "Price the cards on your Magic deck list and see if an eBay listing is a fair deal, shipping included.",
   "permissions": [
     "storage",

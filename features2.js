@@ -297,8 +297,8 @@
             <div style="font-size:12px;color:#94a3b8;margin-bottom:10px">Opens the list of shows that are live this minute.</div>
             <div class="mp-tools" style="margin-bottom:16px">${LIVE.map(([t, u]) => `<a class="mp-btn" style="text-decoration:none" href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join("")}</div>
             <div id="mp-ending-block"><div style="font-weight:700;font-size:14px;color:var(--accent-teal);margin-bottom:4px">Auctions ending</div>
-            <div style="font-size:12px;color:#94a3b8;margin-bottom:10px">Open an eBay auction and press “Tell me before it ends” in Scout’s box. Keep your browser running and the computer awake to get the message.</div>
-            ${ending.length ? `<table class="mp-uv-table" style="margin-bottom:16px"><thead><tr><th>Auction</th><th>Ends</th><th>Alert</th><th></th></tr></thead><tbody>${ending.map(([no, e]) => `<tr><td><a href="${esc(e.url)}" target="_blank" rel="noopener" style="color:#10b981;font-weight:700">${esc(e.title)}</a></td><td>${esc(new Date(e.endsAt).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }))}</td><td>${e.lead === 60 ? "1 hour" : esc(e.lead) + " min"} before</td><td><button class="mp-btn al-end-off" data-no="${esc(no)}" type="button">Turn off</button></td></tr>`).join("")}</tbody></table>` : `<div class="mp-empty" style="margin-bottom:16px">No auction alerts set.</div>`}</div>
+            <div style="font-size:12px;color:#94a3b8;margin-bottom:10px">Open an eBay auction and press “Tell me before it ends” in Scout’s box. Keep your browser running and the computer awake to get the message, or add it to your calendar and your phone can tell you.</div>
+            ${ending.length ? `<table class="mp-uv-table" style="margin-bottom:16px"><thead><tr><th>Auction</th><th>Ends</th><th>Alert</th><th></th></tr></thead><tbody>${ending.map(([no, e]) => `<tr><td><a href="${esc(e.url)}" target="_blank" rel="noopener" style="color:#10b981;font-weight:700">${esc(e.title)}</a></td><td>${esc(new Date(e.endsAt).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }))}</td><td>${e.lead === 60 ? "1 hour" : esc(e.lead) + " min"} before</td><td style="white-space:nowrap"><button class="mp-btn al-end-cal" data-no="${esc(no)}" type="button">📅 Calendar</button> <button class="mp-btn al-end-off" data-no="${esc(no)}" type="button">Turn off</button></td></tr>`).join("")}</tbody></table>` : `<div class="mp-empty" style="margin-bottom:16px">No auction alerts set.</div>`}</div>
             <div style="font-weight:700;font-size:14px;color:var(--accent-teal);margin-bottom:4px">Price targets</div>
             <div style="font-size:12px;color:#94a3b8;margin-bottom:10px">Get a desktop notification when a card you still need drops to your target price. It checks Scryfall's TCGplayer market price in the background while Chrome is open. Clicking the notification opens an eBay search for that card.</div>
             <div class="mp-tools">
@@ -341,6 +341,10 @@
         $("al-85").addEventListener("click", () => setAll(0.85));
         $("al-70").addEventListener("click", () => setAll(0.70));
         $("al-clear").addEventListener("click", () => setStore({ mpAlerts: {} }));
+        card.querySelectorAll(".al-end-cal").forEach((b) => b.addEventListener("click", () => {
+            const e = (st.mpEnding || {})[b.dataset.no];
+            if (e && window.MPEnding) b.replaceWith(window.MPEnding.calendarChoices(b.dataset.no, () => e, "background:#1e293b;border:1px solid #00ffcc;color:#00ffcc;border-radius:6px;padding:6px 9px;margin-right:4px;font-size:12px;font-weight:700;text-decoration:none;cursor:pointer;font-family:inherit;display:inline-block"));
+        }));
         card.querySelectorAll(".al-end-off").forEach((b) => b.addEventListener("click", async () => {
             const all = (await getStore({ mpEnding: {} })).mpEnding || {};
             delete all[b.dataset.no];

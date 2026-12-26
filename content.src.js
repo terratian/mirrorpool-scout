@@ -152,6 +152,9 @@ function extractBestEbayCardName(rawTitle) {
                 <button id="mp-btn-ending" style="flex:1; padding:7px 5px; border-radius:4px; background:#1e293b; border:1px solid #eab308; color:#fde68a; font-weight:700; font-size:11px; cursor:pointer;"></button>
                 <select id="mp-ending-lead" aria-label="How long before it ends" style="padding:6px 4px; border-radius:4px; background:#0b1120; border:1px solid #334155; color:#f8fafc; font-size:11px;"></select>
             </div>
+            <div id="mp-cal-row" style="display:none; gap:6px; margin-top:6px; align-items:center; flex-wrap:wrap;">
+                <button id="mp-btn-cal" style="flex:1; padding:7px 5px; border-radius:4px; background:#1e293b; border:1px solid #334155; color:#f8fafc; font-weight:700; font-size:11px; cursor:pointer;">📅 Add to my calendar</button>
+            </div>
             <div style="display:flex; gap:6px; margin-top:8px;">
                 <button id="mp-btn-save" style="flex:1; padding:7px 5px; border-radius:4px; background:#10b981; border:none; color:#030712; font-weight:800; font-size:11px; cursor:pointer;">📥 + Watchlist</button>
                 <button id="mp-btn-procure" style="flex:1; padding:7px 5px; border-radius:4px; background:#1e293b; border:1px solid #334155; color:#f8fafc; font-weight:700; font-size:11px; cursor:pointer;">🎯 + Buy List</button>
@@ -199,7 +202,17 @@ function extractBestEbayCardName(rawTitle) {
                 let on = false;
                 const show = () => { btn.textContent = on ? "✓ Alert is on. Turn off" : "⏰ Tell me before it ends"; btn.style.background = on ? "#3f2f06" : "#1e293b"; };
                 const store = (change) => chrome.storage.local.get({ mpEnding: {} }, (r) => { const all = r.mpEnding || {}; change(all); chrome.storage.local.set({ mpEnding: all }, () => { if (chrome.runtime.lastError) { btn.textContent = "⚠ Couldn't save"; return; } show(); }); });
-                const save = () => store((all) => { all[auctionNo] = { title: rawTitle.slice(0, 120), url: `https://www.ebay.com/itm/${auctionNo}`, endsAt, lead: Number(lead.value) }; });
+                const mine = () => ({ title: rawTitle.slice(0, 120), url: `https://www.ebay.com/itm/${auctionNo}`, endsAt, lead: Number(lead.value) });
+                const save = () => store((all) => { all[auctionNo] = mine(); });
+                const calRow = badge.querySelector("#mp-cal-row"), cal = badge.querySelector("#mp-btn-cal");
+                calRow.style.display = "flex";
+                cal.addEventListener("click", () => {
+                    const choices = MPEnding.calendarChoices(auctionNo, mine, "flex:1; padding:7px 5px; border-radius:4px; background:#1e293b; border:1px solid #00ffcc; color:#00ffcc; font-weight:700; font-size:11px; cursor:pointer; text-align:center; text-decoration:none; font-family:inherit;");
+                    choices.style.cssText = "display:flex; gap:6px; flex:1;";
+                    const say = document.createElement("div"); say.style.cssText = "flex:0 0 100%; font-size:11px; color:#94a3b8;";
+                    say.textContent = "Your calendar tells you, even with this computer off. If the end time changes, the calendar won’t know.";
+                    calRow.replaceChildren(choices, say);
+                });
                 chrome.storage.local.get({ mpEnding: {} }, (r) => { const e = (r.mpEnding || {})[auctionNo]; if (e) { on = true; lead.value = String(e.lead); } show(); row.style.display = "flex"; });
                 btn.addEventListener("click", () => { on = !on; if (on) save(); else store((all) => { delete all[auctionNo]; }); });
                 lead.addEventListener("change", () => { if (on) save(); });
